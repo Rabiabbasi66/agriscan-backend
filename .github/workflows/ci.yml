@@ -8,9 +8,7 @@ on:
 jobs:
   pytest:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
+    # Repo root IS the backend — no working-directory needed.
     steps:
       - uses: actions/checkout@v4
 
