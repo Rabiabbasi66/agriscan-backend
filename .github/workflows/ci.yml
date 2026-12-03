@@ -18,11 +18,11 @@ jobs:
         with:
           python-version: "3.11"
 
-      # Single install: PyPI is the default index; the pytorch CPU index is
-      # an EXTRA index so torch resolves to the +cpu wheel (local version
-      # sorts above the public one) while torch's deps still come from PyPI.
+      # Explicit +cpu pins force the CPU wheels; PyPI remains the default
+      # index for torch's dependencies. Generous timeout/retries because the
+      # pytorch CDN occasionally stalls on GitHub runners.
       - name: Install dependencies
-        run: pip install -r requirements.txt -r requirements-dev.txt --extra-index-url https://download.pytorch.org/whl/cpu
+        run: pip install --timeout 100 --retries 5 -r requirements.txt -r requirements-dev.txt "torch==2.5.1+cpu" "torchvision==0.20.1+cpu" --extra-index-url https://download.pytorch.org/whl/cpu
 
       - name: Run tests
         run: python -m pytest tests/ -q
