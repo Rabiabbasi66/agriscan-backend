@@ -18,15 +18,11 @@ jobs:
         with:
           python-version: "3.11"
 
-      # CPU-only torch first so pip does not pull multi-GB CUDA wheels.
-      # PyPI stays the default index (torch's deps live there); the pytorch
-      # CPU index is added as an EXTRA index, and +cpu pins select the
-      # CPU-only wheels.
-      - name: Install CPU torch
-        run: pip install "torch==2.5.1+cpu" "torchvision==0.20.1+cpu" --extra-index-url https://download.pytorch.org/whl/cpu
-
+      # Single install: PyPI is the default index; the pytorch CPU index is
+      # an EXTRA index so torch resolves to the +cpu wheel (local version
+      # sorts above the public one) while torch's deps still come from PyPI.
       - name: Install dependencies
-        run: pip install -r requirements.txt -r requirements-dev.txt
+        run: pip install -r requirements.txt -r requirements-dev.txt --extra-index-url https://download.pytorch.org/whl/cpu
 
       - name: Run tests
         run: python -m pytest tests/ -q
