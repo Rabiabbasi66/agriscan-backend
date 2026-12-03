@@ -17,8 +17,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-          cache: pip
-          cache-dependency-path: backend/requirements.txt
 
       # CPU-only torch first (matches the Dockerfile/Modal install) so pip
       # does not pull multi-GB CUDA wheels.
