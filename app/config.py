@@ -41,6 +41,12 @@ class Settings(BaseSettings):
     # JSON-only decoding for list fields.
     ALLOWED_ORIGINS: str = ""
 
+    # Extra CORS origins matched by regex (e.g. preview deploy URLs).
+    # Empty string = match nothing. WARNING: this is used with
+    # allow_credentials=True, so a broad pattern trusts every matching
+    # origin with cookies/tokens — keep it narrow or empty.
+    CORS_ORIGIN_REGEX: str = ""
+
     @property
     def allowed_origins(self) -> List[str]:
         raw = self.ALLOWED_ORIGINS.strip()
