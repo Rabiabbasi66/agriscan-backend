@@ -231,8 +231,8 @@ def _install_fake_predict_stack(monkeypatch, user=None):
 
 
 async def test_predict_still_works_anonymous(monkeypatch):
-    """POST /predict without auth still persists and responds identically
-    (user_id stays 'anonymous' when no token is supplied)."""
+    """POST /predict without auth returns the full result but never writes
+    to MongoDB — anonymous scans are inference-only."""
     collection = _install_fake_predict_stack(monkeypatch, user=None)
 
     # A legacy client impersonation attempt: ?user_id=<someone else> must be
@@ -247,19 +247,15 @@ async def test_predict_still_works_anonymous(monkeypatch):
         assert resp.status_code == 200
         body = resp.json()
         assert body["success"] is True
-        assert body["saved_to_db"] is True
-        assert body["prediction_id"] is not None
+        assert body["saved_to_db"] is False
+        assert body["prediction_id"] is None
         assert body["data"]["crop"] == "Tomato"
-        # Phase 6: real model fields surface in the response and the persisted doc.
+        # Phase 6: real model fields surface in the response.
         assert body["data"]["class_index"] == 28
         assert isinstance(body["inference_time_ms"], float)
-        persisted = collection.insert_one.call_args[0][0]
-        assert persisted["class_index"] == 28
-        assert persisted["inference_time_ms"] == body["inference_time_ms"]
-        # 422 would also prove the parameter is gone; 200 + 'anonymous' proves
-        # it is gone AND ignored. Either way impersonation is impossible.
-        assert collection.insert_one.call_args[0][0]["user_id"] in ("anonymous",)
-        assert collection.insert_one.call_args[0][0]["user_id"] != str(USER_B["_id"])
+        # Anonymous scans must not touch MongoDB at all — no "anonymous"
+        # document spam, and impersonation via ?user_id= is impossible.
+        collection.insert_one.assert_not_called()
     finally:
         app.dependency_overrides.clear()
 
