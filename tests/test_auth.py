@@ -60,6 +60,18 @@ async def test_health_endpoint():
         resp = await client.get("/health")
         assert resp.status_code == 200
         data = resp.json()
-        # Contract of the live /health endpoint (app/main.py).
-        assert data["status"] == "healthy"
-        assert data["service"] == "agriscan-api"
+        # Contract of the live /health endpoint (app/routers/health.py).
+        assert data["status"] == "ok"
+        assert data["app"] == "AgriScan 3D API"
+        assert "uptime_s" in data
+
+
+@pytest.mark.asyncio
+async def test_health_full_endpoint():
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        resp = await client.get("/health/full")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["status"] in ("ok", "degraded")
+        assert data["database"] in ("connected", "unreachable")
+        assert "cpu_pct" in data["system"]

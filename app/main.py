@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from contextlib import asynccontextmanager
+from pathlib import Path
 from fastapi.staticfiles import StaticFiles
 import time
 import logging
@@ -87,11 +88,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.mount(
-    "/test_images",
-    StaticFiles(directory="test_images"),
-    name="test_images"
-)
+# Resolve relative to backend/ so the mount works regardless of shell CWD,
+# and skip it entirely if the directory is absent (e.g. fresh checkout).
+_test_images_dir = Path(__file__).resolve().parents[1] / "test_images"
+if _test_images_dir.is_dir():
+    app.mount(
+        "/test_images",
+        StaticFiles(directory=_test_images_dir),
+        name="test_images"
+    )
 
 
 @app.middleware("http")
@@ -114,7 +119,7 @@ async def global_exception_handler(request: Request, exc: Exception):
 
 PREFIX = "/api/v1"
 
-# Health lives outside the API prefix so probes can hit plain /health/health.
+# Health lives outside the API prefix so probes can hit plain /health.
 app.include_router(health.router, tags=["Health"])
 
 for router, tag in [
@@ -134,8 +139,3 @@ async def root():
         "status": "running",
         "version": settings.APP_VERSION,
     }
-
-
-@app.get("/health")
-async def health_check():
-    return {"status": "healthy", "service": "agriscan-api"}
