@@ -4,7 +4,7 @@
 # Contract: {success, data, inference_time_ms, saved_to_db, prediction_id}.
 import logging
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from starlette.concurrency import run_in_threadpool
@@ -70,11 +70,23 @@ async def predict_disease(
     if declared_size is not None and declared_size > settings.MAX_UPLOAD_SIZE:
         raise HTTPException(413, "Image too large")
 
-    image_bytes = await file.read()
+    if declared_size is None:
+        # Chunked/unknown-length upload: stream at most MAX_UPLOAD_SIZE + 1
+        # byte so an unbounded body can't fill RAM before the size check.
+        chunks = []
+        total = 0
+        while chunk := await file.read(1024 * 1024):
+            total += len(chunk)
+            if total > settings.MAX_UPLOAD_SIZE:
+                raise HTTPException(413, "Image too large")
+            chunks.append(chunk)
+        image_bytes = b"".join(chunks)
+    else:
+        image_bytes = await file.read()
+        if len(image_bytes) > settings.MAX_UPLOAD_SIZE:
+            raise HTTPException(413, "Image too large")
     if not image_bytes:
         raise HTTPException(400, "Empty upload")
-    if len(image_bytes) > settings.MAX_UPLOAD_SIZE:
-        raise HTTPException(413, "Image too large")
     if not _has_allowed_signature(image_bytes):
         raise HTTPException(415, "Only JPEG, PNG or WebP images are allowed")
 
@@ -134,7 +146,7 @@ async def predict_disease(
         "top_k": result.get("top_k", []),
         "inference_time_ms": result.get("inference_time_ms", inference_time),
         "preprocess_time_ms": result.get("preprocess_time_ms"),
-        "created_at": datetime.utcnow(),
+        "created_at": datetime.now(timezone.utc),
     }
 
     prediction_id = None
