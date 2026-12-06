@@ -200,6 +200,11 @@ async def test_predict_persists_to_mongodb(monkeypatch, stub_predictor):
     from bson import ObjectId
     from httpx import ASGITransport, AsyncClient
     from app.main import app
+    from app.dependencies import get_optional_current_user
+
+    # Anonymous scans no longer persist — use an authenticated user.
+    user = {"_id": ObjectId(), "email": "f@agriscan.io", "is_active": True}
+    app.dependency_overrides[get_optional_current_user] = lambda: dict(user)
 
     collection = _mock_predictions_collection(monkeypatch)
     collection.insert_one = AsyncMock(return_value=AsyncMock(inserted_id=ObjectId()))
@@ -219,11 +224,13 @@ async def test_predict_persists_to_mongodb(monkeypatch, stub_predictor):
 
     collection.insert_one.assert_awaited_once()
     saved = collection.insert_one.await_args.args[0]
+    assert saved["user_id"] == str(user["_id"])
     assert saved["crop"] == "Potato"
     assert saved["disease"] == "Early blight"
     assert saved["confidence"] == 91.5
     assert saved["is_healthy"] is False
     assert isinstance(saved["created_at"], datetime)
+    app.dependency_overrides.clear()
 
 
 @pytest.mark.asyncio

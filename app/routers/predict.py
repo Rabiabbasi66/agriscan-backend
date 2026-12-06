@@ -128,12 +128,11 @@ async def predict_disease(
     )
 
     # Persistence is non-fatal: the inference result is returned either way.
-    # The verified JWT subject is the only trusted source of user_id;
-    # unauthenticated scans are attributed to "anonymous".
-    attributed_user_id = str(current_user["_id"]) if current_user else "anonymous"
-
+    # Only authenticated scans are persisted — anonymous requests are
+    # inference-only so unauthenticated traffic can't grow the collection.
     prediction_data = {
-        "user_id": attributed_user_id,
+        # Only reached for authenticated scans (anonymous returns above).
+        "user_id": str(current_user["_id"]) if current_user else "anonymous",
         # The upload is not retained, so there is no image URL to claim.
         "image_url": None,
         "detected": bool(result.get("detected", False)),
@@ -150,7 +149,12 @@ async def predict_disease(
     }
 
     prediction_id = None
-    if db.database is None:
+    if current_user is None:
+        # Anonymous scans are inference-only: the result is returned but
+        # never written to MongoDB — prevents unbounded "anonymous"
+        # document growth from unauthenticated traffic.
+        logger.info("Anonymous prediction not persisted")
+    elif db.database is None:
         logger.warning("Prediction not persisted: MongoDB is unavailable")
     else:
         try:
