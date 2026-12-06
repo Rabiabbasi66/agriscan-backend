@@ -11,7 +11,7 @@ router = APIRouter(prefix="/health")
 _start_time = time.time()
 
 
-@router.get("/health", summary="Health check")
+@router.get("", summary="Health check")
 async def health():
     return {
         "status": "ok",
@@ -21,7 +21,7 @@ async def health():
     }
 
 
-@router.get("/health/full", summary="Detailed health check (DB + system)")
+@router.get("/full", summary="Detailed health check (DB + system)")
 async def health_full():
     client = get_client()
     db_ok = False
@@ -34,7 +34,7 @@ async def health_full():
         except Exception:
             logger.warning("Health check: MongoDB ping failed", exc_info=True)
 
-    cpu = psutil.cpu_percent(interval=0.1)
+    cpu = psutil.cpu_percent(interval=None)
     mem = psutil.virtual_memory()
 
     return {

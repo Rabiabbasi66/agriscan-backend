@@ -3,6 +3,9 @@ FROM python:3.11-slim
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONPATH=/app
+# Ultralytics writes its settings.yaml under YOLO_CONFIG_DIR; containers may
+# have a read-only/nonexistent HOME, so point it at writable /tmp.
+ENV YOLO_CONFIG_DIR=/tmp/Ultralytics
 
 WORKDIR /app
 

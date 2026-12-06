@@ -42,6 +42,10 @@ image = (
 )
 @modal.asgi_app()
 def fastapi_app():
+    # Ultralytics writes settings.yaml under YOLO_CONFIG_DIR; Modal containers
+    # may have a read-only HOME, so point it at writable /tmp before app import.
+    import os
+    os.environ.setdefault("YOLO_CONFIG_DIR", "/tmp/Ultralytics")
     from app.main import app as fastapi
 
     return fastapi

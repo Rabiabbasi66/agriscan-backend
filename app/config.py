@@ -73,7 +73,7 @@ class Settings(BaseSettings):
         ]
 
     # Upload security: maximum accepted image size in bytes (10 MB default).
-    MAX_UPLOAD_SIZE: int = 5_242_880  # 5 MB — predict is the only consumer
+    MAX_UPLOAD_SIZE: int = 10_485_760  # 10 MB — predict is the only consumer
 
     # MongoDB (Local Compass)
     # MONGODB_URI / MONGODB_DB_NAME are read from the environment or the local
@@ -96,7 +96,11 @@ class Settings(BaseSettings):
     # JWT — no default: the app refuses to boot without a strong secret.
     JWT_SECRET_KEY: str = ""
     JWT_ALGORITHM: str = "HS256"
-    JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    # JWT_EXPIRE_MINUTES is the legacy .env name; both are accepted.
+    JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(
+        default=30,
+        validation_alias=AliasChoices("JWT_ACCESS_TOKEN_EXPIRE_MINUTES", "JWT_EXPIRE_MINUTES"),
+    )
     JWT_REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
     # AWS S3 (Optional)
