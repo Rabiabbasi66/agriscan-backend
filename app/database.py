@@ -34,7 +34,7 @@ class Database:
                 settings.mongodb_uri,
                 maxPoolSize=50,
                 minPoolSize=5,
-                serverSelectionTimeoutMS=5000,
+                serverSelectionTimeoutMS=20000,
             )
             database = client[settings.mongodb_db_name]
 
