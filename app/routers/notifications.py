@@ -2,6 +2,11 @@
 WebSocket endpoint for real-time job progress notifications.
 Connect: ws://host/api/v1/notifications/ws/{user_id}
 Server sends JSON messages as the job progresses.
+
+SECURITY: this router is DORMANT — it is only mounted when
+ENABLE_DOMAIN_ROUTERS=true (default: False). Its endpoints do NOT verify
+resource ownership, so enabling it before owner-scoping is added would
+expose other users' data (IDOR). Do not enable in production.
 """
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect

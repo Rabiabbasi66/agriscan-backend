@@ -1,3 +1,7 @@
+# SECURITY: this router is DORMANT — it is only mounted when
+# ENABLE_DOMAIN_ROUTERS=true (default: False). Its endpoints do NOT verify
+# resource ownership, so enabling it before owner-scoping is added would
+# expose other users' data (IDOR). Do not enable in production.
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from typing import List, Optional

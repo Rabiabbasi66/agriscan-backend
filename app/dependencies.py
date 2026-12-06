@@ -97,6 +97,8 @@ async def get_optional_current_user(
 
     payload = decode_access_token(credentials.credentials)
     if not payload:
-        return None
+        # A supplied-but-invalid token must not silently downgrade to an
+        # anonymous scan — the client believes it is authenticated.
+        raise _unauthorized("Invalid or expired token")
 
     return await _find_active_user(payload)
