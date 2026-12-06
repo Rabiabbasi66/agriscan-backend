@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi.staticfiles import StaticFiles
+import asyncio
 import time
 import logging
 
@@ -41,7 +42,13 @@ async def lifespan(app: FastAPI):
     if await db.connect():
         logger.info("✅ Connected to MongoDB")
     else:
-        logger.warning("MongoDB unavailable - AI scans run without persistence")
+        # Cold starts (Modal/Docker) can make the first Atlas handshake slow;
+        # give it one retry before running without persistence.
+        await asyncio.sleep(3)
+        if await db.connect():
+            logger.info("✅ Connected to MongoDB (retry)")
+        else:
+            logger.warning("MongoDB unavailable - AI scans run without persistence")
 
     # Load the trained weights once and keep them resident. Failures are
     # logged instead of aborting startup: /predict then answers 503 clearly.
