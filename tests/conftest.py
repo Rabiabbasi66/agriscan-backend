@@ -5,6 +5,7 @@ validation (which refuses to boot without a >=32-char secret) does not break
 test collection on machines without a backend/.env file.
 """
 import os
+import tempfile
 
 os.environ.setdefault(
     "JWT_SECRET_KEY",
@@ -12,6 +13,12 @@ os.environ.setdefault(
 )
 # Existing router tests exercise the domain routers; production leaves them off.
 os.environ.setdefault("ENABLE_DOMAIN_ROUTERS", "true")
+# Ultralytics writes settings.yaml under YOLO_CONFIG_DIR; point tests at a
+# writable temp dir so collection doesn't fail on restricted Windows AppData.
+os.environ.setdefault(
+    "YOLO_CONFIG_DIR",
+    os.path.join(tempfile.gettempdir(), "Ultralytics-test"),
+)
 
 import pytest
 
@@ -23,5 +30,7 @@ def _clear_rate_limits():
     """Rate-limit buckets are process-global; reset them between tests so
     limits under test start from a clean window."""
     ratelimit._buckets.clear()
+    ratelimit._windows.clear()
     yield
     ratelimit._buckets.clear()
+    ratelimit._windows.clear()
