@@ -39,3 +39,5 @@ docker-compose.yml
 !models/best.pt
 !test_images/
 !test_images/**
+!yolov8n-cls.pt
+!models/domain_guard.npz

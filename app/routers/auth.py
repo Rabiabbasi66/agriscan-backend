@@ -134,6 +134,9 @@ async def login(
     if not verify_password(data.password, user["hashed_password"]):
         raise HTTPException(401, "Invalid credentials")
 
+    if not user.get("is_active", True):
+        raise HTTPException(401, "Account is inactive")
+
     access_token = create_access_token(
         subject=str(user["_id"]),
         extra={
@@ -175,6 +178,9 @@ async def get_me(
     )
 
 
+# Refresh tokens are not rotated: the presented refresh token is echoed back
+# unchanged. Logout is client-side only — the SPA simply discards both tokens;
+# there is no server-side revocation list.
 @router.post(
     "/refresh-token",
     response_model=TokenResponse,
@@ -191,9 +197,13 @@ async def refresh(
 
     user_id = payload["sub"]
 
+    # A malformed sub would make ObjectId() raise — reject as 401, not 500.
+    if not ObjectId.is_valid(user_id):
+        raise HTTPException(401, "Invalid refresh token")
+
     user = await db.users.find_one({"_id": ObjectId(user_id)})
 
-    if not user:
+    if not user or not user.get("is_active", True):
         raise HTTPException(401, "User not found")
 
     access_token = create_access_token(
@@ -230,10 +240,14 @@ async def update_me(
 
     update["updated_at"] = datetime.now(timezone.utc)
 
-    await db.users.update_one(
-        {"_id": current_user["_id"]},
-        {"$set": update},
-    )
+    try:
+        await db.users.update_one(
+            {"_id": current_user["_id"]},
+            {"$set": update},
+        )
+    except DuplicateKeyError:
+        # Unique sparse index on `phone` fired — another account owns it.
+        raise HTTPException(409, "Phone number already in use")
 
     user = await db.users.find_one({"_id": current_user["_id"]})
 

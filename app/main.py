@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from contextlib import asynccontextmanager
+from pathlib import Path
 from fastapi.staticfiles import StaticFiles
 import time
 import logging
@@ -78,20 +79,24 @@ app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
-    # Vercel preview deployments get a new random subdomain per deploy, so
-    # exact-match origins can never cover them. Allow any *.vercel.app origin
-    # for this app's own previews; credentialed CORS still rejects "*".
-    allow_origin_regex=r"https://[a-zA-Z0-9-]+\.vercel\.app",
+    # Optional regex for extra origins (CORS_ORIGIN_REGEX env). Empty/unset
+    # means no regex matching — explicit ALLOWED_ORIGINS only. A broad
+    # pattern here is dangerous because allow_credentials=True.
+    allow_origin_regex=settings.CORS_ORIGIN_REGEX or None,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-app.mount(
-    "/test_images",
-    StaticFiles(directory="test_images"),
-    name="test_images"
-)
+# Resolve relative to backend/ so the mount works regardless of shell CWD,
+# and skip it entirely if the directory is absent (e.g. fresh checkout).
+_test_images_dir = Path(__file__).resolve().parents[1] / "test_images"
+if _test_images_dir.is_dir():
+    app.mount(
+        "/test_images",
+        StaticFiles(directory=_test_images_dir),
+        name="test_images"
+    )
 
 
 @app.middleware("http")
@@ -114,7 +119,7 @@ async def global_exception_handler(request: Request, exc: Exception):
 
 PREFIX = "/api/v1"
 
-# Health lives outside the API prefix so probes can hit plain /health/health.
+# Health lives outside the API prefix so probes can hit plain /health.
 app.include_router(health.router, tags=["Health"])
 
 for router, tag in [
@@ -134,8 +139,3 @@ async def root():
         "status": "running",
         "version": settings.APP_VERSION,
     }
-
-
-@app.get("/health")
-async def health_check():
-    return {"status": "healthy", "service": "agriscan-api"}

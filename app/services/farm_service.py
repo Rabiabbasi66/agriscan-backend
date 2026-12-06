@@ -9,6 +9,12 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+def _validate_farm_id(farm_id: str) -> None:
+    """Reject malformed ids with 422 instead of letting ObjectId() raise a 500."""
+    if not ObjectId.is_valid(farm_id):
+        raise HTTPException(status_code=422, detail="Invalid farm id")
+
+
 def _build_farm_out(doc: dict, field_count: int = 0) -> FarmOut:
     return FarmOut(
         id=str(doc["_id"]),
@@ -63,6 +69,7 @@ async def list_farms(owner_id: str, page: int, page_size: int, db: AsyncIOMotorD
 
 
 async def get_farm(farm_id: str, owner_id: str, db: AsyncIOMotorDatabase) -> FarmOut:
+    _validate_farm_id(farm_id)
     doc = await db.farms.find_one({"_id": ObjectId(farm_id), "owner_id": owner_id})
     if not doc:
         raise HTTPException(status_code=404, detail="Farm not found")
@@ -71,6 +78,7 @@ async def get_farm(farm_id: str, owner_id: str, db: AsyncIOMotorDatabase) -> Far
 
 
 async def update_farm(farm_id: str, data: FarmUpdate, owner_id: str, db: AsyncIOMotorDatabase) -> FarmOut:
+    _validate_farm_id(farm_id)
     update = {k: v for k, v in data.model_dump().items() if v is not None}
     update["updated_at"] = datetime.now(timezone.utc)
     result = await db.farms.update_one(
@@ -83,6 +91,7 @@ async def update_farm(farm_id: str, data: FarmUpdate, owner_id: str, db: AsyncIO
 
 
 async def delete_farm(farm_id: str, owner_id: str, db: AsyncIOMotorDatabase) -> None:
+    _validate_farm_id(farm_id)
     result = await db.farms.delete_one({"_id": ObjectId(farm_id), "owner_id": owner_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Farm not found")
