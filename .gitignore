@@ -2,6 +2,8 @@ venv/
 __pycache__/
 *.pyc
 .env
+.env.*
+!.env.example
 models/
 plantvillage_dataset/
 logs/
@@ -14,6 +16,11 @@ agriscan_model/
 .idea/
 .env.local
 docker-test.env
+*.pem
+*.key
+*.p12
+*.pfx
+service-account*.json
 docker-test.env.err
 
 # Python generated files
@@ -25,4 +32,8 @@ logs/
 *.log
 plantdoc_raw/
 runs/
-test_images/nonplant_test.png
+test_images/
+structure.txt
+*.cache
+
+yolov8n.pt
