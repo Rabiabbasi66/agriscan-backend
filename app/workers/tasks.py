@@ -5,7 +5,7 @@ Pipeline per upload:
   1. Download images from S3
   2. Run YOLOv8 detection on each image
   3. Calculate NDVI
-  4. Generate 3D point cloud (COLMAP or mock)
+  4. Generate 3D point cloud (COLMAP; skipped when unavailable)
   5. Upload annotated images + PLY back to S3
   6. Save AnalysisResult to MongoDB
   7. Send push notification to farmer
@@ -216,7 +216,9 @@ async def _process_upload_inline(
         # ── Step 4: Aggregate results ───────────────────────────────
         await _set_job("running", 80)
 
-        health_score = float(np.mean(health_scores)) if health_scores else 80.0
+        if not health_scores:
+            raise ValueError(f"No images could be analyzed for upload {upload_id}")
+        health_score = float(np.mean(health_scores))
         ndvi_mean = float(np.mean(ndvi_values)) if ndvi_values else None
 
         # Summarise diseases

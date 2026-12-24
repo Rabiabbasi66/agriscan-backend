@@ -28,9 +28,10 @@ JWT auth, MongoDB persistence, per-IP rate limiting, hardened upload validation.
   `medium` (detected), or `low` (below threshold); `user_tip` suggests a
   closer photo on low confidence. Both are additive fields — the existing
   response contract is unchanged.
-- Typical latency: ~90 ms (small image, 3 passes) to ~400–800 ms
-  (large image, 11 passes) depending on hardware; `inference_time_ms`
-  is returned per request.
+- Latency depends on hardware and image size. Measured on the development
+  CPU with the 512 px sample photos (4 crop tiles): about 0.3 s warm after the
+  first call, and about 1.1 s for the first call. `inference_time_ms` is
+  returned per request; no fixed latency value is claimed in the UI.
 
 **Live:** `https://rabiabbasi66--agriscan-api-fastapi-app.us-east.modal.run`
 (hosted on Modal.com serverless — scales to zero when idle)
@@ -44,6 +45,8 @@ JWT auth, MongoDB persistence, per-IP rate limiting, hardened upload validation.
 | `ALLOWED_ORIGINS` | prod | Comma-separated origins, e.g. `https://app.vercel.app` |
 | `ENV` | prod | `production` disables `/docs`, `/redoc`, `/openapi.json` |
 | `ENABLE_DOMAIN_ROUTERS` | no | `false` (default) — fields/uploads/results/notifications off |
+| `TRUSTED_PROXY_HOPS` | no | `0` (default). Ignores `X-Forwarded-For` and uses the direct peer address. Raise only after confirming the proxy appends the real client IP to `X-Forwarded-For`; otherwise a client can spoof the header. |
+| `MODEL_SHA256` | no | Optional SHA-256 hex digest of `models/best.pt`; if set, startup refuses mismatched weights. Empty disables the check. |
 
 See `.env.example` for the full list.
 
@@ -60,7 +63,8 @@ uvicorn app.main:app --host 0.0.0.0 --port 7860
 pip install modal && modal token new
 modal secret create agriscan-secrets \
   MONGODB_URI="..." JWT_SECRET_KEY="..." \
-  ALLOWED_ORIGINS="https://your-app.vercel.app" ENV="production"
+  ALLOWED_ORIGINS="https://your-app.vercel.app" ENV="production" \
+  TRUSTED_PROXY_HOPS="0"
 modal deploy modal_app.py
 ```
 
@@ -70,6 +74,8 @@ modal deploy modal_app.py
 docker build -t agriscan-api .
 docker run -p 7860:7860 --env-file .env agriscan-api
 ```
+
+`.dockerignore` excludes `.env*`, `docker-test.env`, the local dataset, uploads, test images and development files. Only the runtime model assets are copied into the image.
 
 ## Tests
 

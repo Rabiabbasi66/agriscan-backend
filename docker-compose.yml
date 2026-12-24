@@ -116,8 +116,9 @@ services:
       - "9000:9000"     # S3 API
       - "9001:9001"     # Web console
     environment:
-      MINIO_ROOT_USER: agriscan
-      MINIO_ROOT_PASSWORD: agriscan_secret
+      # Development-only defaults; override them from the shell for any shared host.
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-agriscan}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-agriscan_secret}
     volumes:
       - minio_data:/data
     command: server /data --console-address ":9001"

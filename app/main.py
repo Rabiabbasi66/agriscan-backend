@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi.staticfiles import StaticFiles
 import asyncio
+import json
 import time
 import logging
 
@@ -97,13 +98,100 @@ app.add_middleware(
 
 # Resolve relative to backend/ so the mount works regardless of shell CWD,
 # and skip it entirely if the directory is absent (e.g. fresh checkout).
-_test_images_dir = Path(__file__).resolve().parents[1] / "test_images"
-if _test_images_dir.is_dir():
-    app.mount(
+def _mount_dev_static(application: FastAPI, *, is_production: bool, directory: Path) -> bool:
+    """Mount the local sample images in development only."""
+    if is_production or not directory.is_dir():
+        return False
+    application.mount(
         "/test_images",
-        StaticFiles(directory=_test_images_dir),
-        name="test_images"
+        StaticFiles(directory=directory),
+        name="test_images",
     )
+    return True
+
+
+_test_images_dir = Path(__file__).resolve().parents[1] / "test_images"
+_mount_dev_static(
+    app,
+    is_production=settings.is_production,
+    directory=_test_images_dir,
+)
+
+
+class _BodyTooLarge(Exception):
+    """Internal signal from the streaming body guard."""
+
+
+class UploadBodyLimitMiddleware:
+    """Reject an oversized /predict request before multipart parsing.
+
+    The endpoint still checks the file size, but Starlette parses and spools
+    multipart bodies before the handler runs. This ASGI layer caps the whole
+    request body first, including chunked bodies with no Content-Length.
+    """
+
+    def __init__(self, app, max_body_size: int, path: str = "/api/v1/predict"):
+        self.app = app
+        self.max_body_size = max_body_size
+        self.path = path
+
+    async def _reject(self, send) -> None:
+        body = json.dumps({"detail": "Image too large"}).encode("utf-8")
+        await send({
+            "type": "http.response.start",
+            "status": 413,
+            "headers": [
+                (b"content-type", b"application/json"),
+                (b"content-length", str(len(body)).encode("ascii")),
+                (b"connection", b"close"),
+            ],
+        })
+        await send({"type": "http.response.body", "body": body})
+
+    async def __call__(self, scope, receive, send) -> None:
+        if (
+            scope.get("type") != "http"
+            or scope.get("method") != "POST"
+            or scope.get("path") != self.path
+        ):
+            await self.app(scope, receive, send)
+            return
+
+        headers = dict(scope.get("headers") or [])
+        content_length = headers.get(b"content-length")
+        if content_length is not None:
+            try:
+                if int(content_length) > self.max_body_size:
+                    await self._reject(send)
+                    return
+            except ValueError:
+                # Let the HTTP layer reject an invalid Content-Length.
+                pass
+
+        received = 0
+        response_started = False
+
+        async def limited_receive():
+            nonlocal received
+            message = await receive()
+            if message.get("type") == "http.request":
+                received += len(message.get("body", b""))
+                if received > self.max_body_size:
+                    raise _BodyTooLarge
+            return message
+
+        async def tracking_send(message):
+            nonlocal response_started
+            if message.get("type") == "http.response.start":
+                response_started = True
+            await send(message)
+
+        try:
+            await self.app(scope, limited_receive, tracking_send)
+        except _BodyTooLarge:
+            if response_started:
+                raise
+            await self._reject(send)
 
 
 @app.middleware("http")
@@ -112,7 +200,21 @@ async def add_process_time_header(request: Request, call_next):
     response = await call_next(request)
     elapsed = round((time.perf_counter() - start) * 1000, 2)
     response.headers["X-Process-Time-Ms"] = str(elapsed)
+    # API responses can contain user data (predictions, tokens, profile);
+    # forbid browser/proxy caching. Static mounts keep their own defaults.
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     return response
+
+
+# Add last so this guard is the outermost middleware and sees the request body
+# before Starlette's multipart parser spools it.
+app.add_middleware(
+    UploadBodyLimitMiddleware,
+    max_body_size=settings.MAX_UPLOAD_SIZE + 64 * 1024,
+)
 
 
 @app.exception_handler(Exception)
@@ -120,7 +222,7 @@ async def global_exception_handler(request: Request, exc: Exception):
     logger.exception("Unhandled error on %s %s", request.method, request.url.path)
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        content={"detail": "Internal server error", "type": type(exc).__name__},
+        content={"detail": "Internal server error"},
     )
 
 

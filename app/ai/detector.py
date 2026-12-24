@@ -44,13 +44,11 @@ def _get_model():
             from ultralytics import YOLO
             model_path = settings.YOLO_MODEL_PATH
             if not Path(model_path).exists():
-                logger.warning(
-                    "Custom model %s not found — loading YOLOv8n as base (no disease classes).",
-                    model_path,
-                )
-                _model = YOLO("yolov8n.pt")
-            else:
-                _model = YOLO(model_path)
+                # Fail clearly instead of loading a generic model that has no
+                # disease classes (which would report a false "healthy" result).
+                logger.error("Detection model %s not found", model_path)
+                raise FileNotFoundError(f"Detection model not found: {model_path}")
+            _model = YOLO(model_path)
             logger.info("YOLOv8 model loaded: %s", model_path)
         except ImportError:
             logger.error("ultralytics not installed — install it with: pip install ultralytics")
