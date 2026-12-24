@@ -3,7 +3,8 @@
 Deploy:  modal deploy modal_app.py
 Secrets: modal secret create agriscan-secrets \
              MONGODB_URI=... JWT_SECRET_KEY=... \
-             ALLOWED_ORIGINS=... ENV=production
+             ALLOWED_ORIGINS=... ENV=production \
+             TRUSTED_PROXY_HOPS=0   # Keep 0 unless Modal edge XFF behavior is confirmed
 """
 import modal
 
@@ -27,7 +28,6 @@ image = (
     .add_local_dir("app", "/root/app")
     .add_local_dir("models", "/root/models")
     .add_local_file("yolov8n-cls.pt", "/root/yolov8n-cls.pt")
-    .add_local_file("yolov8n.pt", "/root/yolov8n.pt")
 )
 
 

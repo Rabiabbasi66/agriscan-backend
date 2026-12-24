@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from starlette.concurrency import run_in_threadpool
 
 from app.database import db
-from app.config import get_settings
+from app.config import get_settings, settings as app_settings
 from app.dependencies import get_optional_current_user
 from app.utils.ratelimit import rate_limit
 from app.services.disease_predictor import (
@@ -52,7 +52,11 @@ def _has_allowed_signature(image_bytes: bytes) -> bool:
 
 @router.post(
     "/predict",
-    dependencies=[Depends(rate_limit(10, 60, "predict"))],
+    dependencies=[Depends(rate_limit(
+        app_settings.PREDICT_RATE_LIMIT,
+        app_settings.RATE_LIMIT_WINDOW_SECONDS,
+        "predict",
+    ))],
 )
 async def predict_disease(
     file: UploadFile = File(...),

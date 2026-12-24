@@ -1,6 +1,9 @@
 """
 Push Notification Service via Firebase Cloud Messaging (FCM).
 Falls back to logging when FCM key is not configured.
+
+DORMANT: only called by the upload worker, which is not mounted unless
+ENABLE_DOMAIN_ROUTERS=true.
 """
 
 import httpx
@@ -20,7 +23,7 @@ async def send_push_notification(
 ) -> bool:
     """Send a FCM push notification to a single device token."""
     if not settings.FCM_SERVER_KEY:
-        logger.info("[FCM stub] title=%s body=%s token=%s…", title, body, token[:12])
+        logger.info("[FCM stub] title=%s (push not configured)", title)
         return False
 
     payload = {

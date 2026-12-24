@@ -8,20 +8,23 @@
 # single Ultralytics model instance is not safe for concurrent calls.
 from __future__ import annotations
 
+import hashlib
 import io
 import logging
 import threading
 import time
+import warnings
 from pathlib import Path
 
 import numpy as np
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-# Decompression-bomb guard: refuse to decode images above ~100 MP. PIL raises
-# DecompressionBombError beyond this; the predictor already maps that to a
-# clean 400. Set explicitly so the limit does not depend on Pillow defaults.
-Image.MAX_IMAGE_PIXELS = 100_000_000
+# Decompression-bomb guard: refuse images above 100 MP before decoding.
+# Pillow's own warning threshold is 100 MP and its error threshold is 200 MP,
+# so the explicit dimension check below is required as well.
+MAX_IMAGE_PIXELS = 100_000_000
+Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
 
 from app.config import get_settings
 from app.services.disease_info import get_category, get_disease_info
@@ -59,6 +62,20 @@ class DomainGuardUnavailableError(RuntimeError):
     """Validation is unavailable, so no image can be verified as supported."""
 
 
+def verify_model_checksum(model_path: str | Path, expected: str | None) -> None:
+    """Verify the weights against an optional SHA-256 hex digest.
+
+    Empty/unset expected digest disables the check (local development).
+    """
+    if not expected:
+        return
+    digest = hashlib.sha256(Path(model_path).read_bytes()).hexdigest()
+    if digest.lower() != expected.strip().lower():
+        raise ModelNotReadyError(
+            "Model checksum mismatch; the weights file may be corrupted or replaced"
+        )
+
+
 class DiseasePredictor:
     def __init__(self, model_path: str | Path | None = None):
         settings = get_settings()
@@ -67,6 +84,7 @@ class DiseasePredictor:
         self.model_path = raw_path if raw_path.is_absolute() else BACKEND_DIR / raw_path
         if not self.model_path.is_file():
             raise ModelNotReadyError(f"Trained weights not found: {self.model_path}")
+        verify_model_checksum(self.model_path, settings.MODEL_SHA256)
 
         # Heavy import kept local so the API can boot without torch loaded.
         from ultralytics import YOLO
@@ -118,21 +136,36 @@ class DiseasePredictor:
     def _preprocess(self, image_bytes: bytes) -> Image.Image:
         """Decode an upload into an RGB PIL image ready for inference."""
         try:
-            with Image.open(io.BytesIO(image_bytes)) as source:
-                image_format = (source.format or "").upper()
-                if image_format and image_format not in SUPPORTED_FORMATS:
-                    raise InvalidImageError(
-                        f"Unsupported image format: {image_format}. "
-                        f"Use {', '.join(sorted(SUPPORTED_FORMATS))}."
-                    )
+            with warnings.catch_warnings():
+                # Pillow only warns between 100 MP and 200 MP. Treat that
+                # warning as an error so the image is not decoded first.
+                warnings.simplefilter("error", Image.DecompressionBombWarning)
+                with Image.open(io.BytesIO(image_bytes)) as source:
+                    image_format = (source.format or "").upper()
+                    if image_format and image_format not in SUPPORTED_FORMATS:
+                        raise InvalidImageError(
+                            f"Unsupported image format: {image_format}. "
+                            f"Use {', '.join(sorted(SUPPORTED_FORMATS))}."
+                        )
 
-                # JPEG only: decode straight to a reduced DCT scale instead of
-                # decoding 12 MP frames at full resolution (verified identical
-                # top-1 labels on upscaled dataset images vs a full decode).
-                source.draft("RGB", (MAX_INFERENCE_EDGE, MAX_INFERENCE_EDGE))
-                image = ImageOps.exif_transpose(source).convert("RGB")
+                    width, height = source.size
+                    if width * height > MAX_IMAGE_PIXELS:
+                        raise InvalidImageError(
+                            "Image is too large to analyse. "
+                            "Use an image below 100 megapixels."
+                        )
+
+                    # JPEG only: decode straight to a reduced DCT scale instead
+                    # of decoding 12 MP frames at full resolution (verified
+                    # identical top-1 labels on upscaled dataset images).
+                    source.draft("RGB", (MAX_INFERENCE_EDGE, MAX_INFERENCE_EDGE))
+                    image = ImageOps.exif_transpose(source).convert("RGB")
         except InvalidImageError:
             raise
+        except Image.DecompressionBombWarning as exc:
+            raise InvalidImageError(
+                "Image is too large to analyse. Use an image below 100 megapixels."
+            ) from exc
         except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
             raise InvalidImageError("File is not a readable image") from exc
 

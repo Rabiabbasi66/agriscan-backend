@@ -30,6 +30,21 @@ def get_db() -> AsyncIOMotorDatabase:
     return db.database
 
 
+def _token_version(user: dict) -> int:
+    """Users created before token versioning have no field -> version 0."""
+    try:
+        return int(user.get("token_version", 0) or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _token_version_matches(payload: dict, user: dict) -> bool:
+    try:
+        return int(payload.get("tv", 0) or 0) == _token_version(user)
+    except (TypeError, ValueError):
+        return False
+
+
 async def _find_active_user(payload: dict) -> dict | None:
     """Look up the active user referenced by a decoded token payload."""
     if db.database is None or "sub" not in payload:
@@ -66,6 +81,11 @@ async def get_current_user(
         logger.info("Auth rejected: user not found or inactive")
         raise _unauthorized("User not found")
 
+    if not _token_version_matches(payload, user):
+        # Password change bumped token_version: old access tokens stop here.
+        logger.info("Auth rejected: token version mismatch")
+        raise _unauthorized("Invalid or expired token")
+
     return user
 
 
@@ -101,4 +121,9 @@ async def get_optional_current_user(
         # anonymous scan — the client believes it is authenticated.
         raise _unauthorized("Invalid or expired token")
 
-    return await _find_active_user(payload)
+    user = await _find_active_user(payload)
+    if user is not None and not _token_version_matches(payload, user):
+        # Revoked by a password change: do not fall back to an anonymous scan.
+        raise _unauthorized("Invalid or expired token")
+
+    return user

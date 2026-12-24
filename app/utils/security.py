@@ -1,3 +1,4 @@
+import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -39,11 +40,12 @@ def _create_token(data: dict, expire_delta: timedelta):
     )
 
 
-def create_access_token(subject: str, extra: dict | None = None):
+def create_access_token(subject: str, extra: dict | None = None, token_version: int = 0):
 
     data: dict[str, Any] = {
         "sub": subject,
         "type": "access",
+        "tv": int(token_version or 0),
     }
 
     if extra:
@@ -55,11 +57,15 @@ def create_access_token(subject: str, extra: dict | None = None):
     )
 
 
-def create_refresh_token(subject: str):
+def create_refresh_token(subject: str, token_version: int = 0):
     return _create_token(
         {
             "sub": subject,
             "type": "refresh",
+            # Unique token id: stored server-side so each refresh token can be
+            # rotated, revoked and checked for replay.
+            "jti": secrets.token_urlsafe(24),
+            "tv": int(token_version or 0),
         },
         timedelta(days=settings.JWT_REFRESH_TOKEN_EXPIRE_DAYS),
     )

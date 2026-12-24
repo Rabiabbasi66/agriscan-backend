@@ -2,7 +2,6 @@ from fastapi import APIRouter
 from app.database import get_client
 from app.config import settings
 import logging
-import psutil
 import time
 
 logger = logging.getLogger(__name__)
@@ -21,7 +20,7 @@ async def health():
     }
 
 
-@router.get("/full", summary="Detailed health check (DB + system)")
+@router.get("/full", summary="Detailed health check (DB only)")
 async def health_full():
     client = get_client()
     db_ok = False
@@ -34,18 +33,12 @@ async def health_full():
         except Exception:
             logger.warning("Health check: MongoDB ping failed", exc_info=True)
 
-    cpu = psutil.cpu_percent(interval=None)
-    mem = psutil.virtual_memory()
-
+    # Public probe: report service and database state only. Host resource
+    # metrics (CPU, memory) are not exposed on this unauthenticated endpoint.
     return {
         "status": "ok" if db_ok else "degraded",
         "app": settings.APP_NAME,
         "version": settings.APP_VERSION,
         "uptime_s": round(time.time() - _start_time),
         "database": "connected" if db_ok else "unreachable",
-        "system": {
-            "cpu_pct": cpu,
-            "mem_total_mb": round(mem.total / 1024 / 1024),
-            "mem_used_pct": mem.percent,
-        },
     }

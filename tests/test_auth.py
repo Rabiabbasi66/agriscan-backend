@@ -74,4 +74,5 @@ async def test_health_full_endpoint():
         data = resp.json()
         assert data["status"] in ("ok", "degraded")
         assert data["database"] in ("connected", "unreachable")
-        assert "cpu_pct" in data["system"]
+        # Host resource metrics are not exposed on the public health probe.
+        assert "system" not in data

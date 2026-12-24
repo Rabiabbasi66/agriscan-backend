@@ -41,10 +41,20 @@ class Database:
             # Verify the connection before using it (DNS + auth + reachability).
             await client.admin.command("ping")
         except (PyMongoError, ValueError) as exc:
+            try:
+                client.close()
+            except Exception:
+                pass
             logger.error(
                 "MongoDB unavailable — starting without persistence: %s", exc
             )
             return False
+        except Exception:
+            try:
+                client.close()
+            except Exception:
+                pass
+            raise
 
         self.client = client
         self.database = database
@@ -70,6 +80,13 @@ class Database:
             IndexModel([("email", ASCENDING)], unique=True),
             IndexModel([("phone", ASCENDING)], unique=True, sparse=True),
             IndexModel([("role", ASCENDING)]),
+        ])
+
+        await db.refresh_tokens.create_indexes([
+            IndexModel([("user_id", ASCENDING)]),
+            IndexModel([("family_id", ASCENDING)]),
+            # TTL index: MongoDB removes expired refresh tokens automatically.
+            IndexModel([("expires_at", ASCENDING)], expireAfterSeconds=0),
         ])
 
         await db.farms.create_indexes([

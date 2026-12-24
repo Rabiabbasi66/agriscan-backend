@@ -1,14 +1,26 @@
 """Minimal in-memory per-IP rate limiter.
 
 A sliding-window counter keyed by client IP. Intended for the small number of
-abuse-prone public endpoints (login, register, anonymous predict). State is
-per-process — sufficient for a single uvicorn worker; swap for Redis if the
-deployment ever runs multiple workers behind a load balancer.
+abuse-prone public endpoints (login, register, refresh, anonymous predict).
+
+LIMITATIONS:
+- State is per-process. The default Docker command runs one uvicorn worker, so
+  limits are shared inside that container. With multiple containers or
+  uvicorn workers each process keeps its own counters and the effective limit
+  is multiplied by the number of processes. Redis is not configured for the
+  current deployment, so this module stays in memory (no new service added).
+- Client IP handling: X-Forwarded-For is ignored unless TRUSTED_PROXY_HOPS is
+  set to the exact number of trusted proxy hops in front of the app. Then the
+  entry added by the last trusted proxy is used, so a client-supplied header
+  cannot spoof the address arbitrarily.
 """
+import ipaddress
 import time
 from collections import defaultdict, deque
 
 from fastapi import HTTPException, Request
+
+from app.config import settings
 
 # key -> deque of monotonic timestamps inside the current window
 _buckets: dict[str, deque[float]] = defaultdict(deque)
@@ -26,10 +38,29 @@ _sweep_counter = 0
 
 
 def _client_ip(request: Request) -> str:
-    # Behind a trusted proxy the real client is in X-Forwarded-For; prefer the
-    # right-most entry only when the deployment sets TRUST_PROXY. For this
-    # app the direct peer is the safest default.
-    return request.client.host if request.client else "unknown"
+    # Direct peer by default. Only when the operator declares the exact number
+    # of trusted proxy hops do we read X-Forwarded-For; the candidate is the
+    # entry appended by the last trusted proxy (right-most minus the earlier
+    # trusted hops), and it must parse as a valid IP address.
+    direct = request.client.host if request.client else "unknown"
+    try:
+        hops = int(getattr(settings, "TRUSTED_PROXY_HOPS", 0) or 0)
+    except (TypeError, ValueError):
+        hops = 0
+    if hops <= 0:
+        return direct
+
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if not forwarded or len(forwarded) > 512:
+        return direct
+    parts = [part.strip() for part in forwarded.split(",") if part.strip()]
+    if len(parts) < hops:
+        return direct
+    candidate = parts[-hops]
+    try:
+        return str(ipaddress.ip_address(candidate))
+    except ValueError:
+        return direct
 
 
 def check_rate_limit(

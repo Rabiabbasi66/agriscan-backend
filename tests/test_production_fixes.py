@@ -1,18 +1,19 @@
 """Tests for the production-fixes batch: CORS regex, auth hardening,
 optional predict auth, PATCH /me phone conflict, farm ObjectId validation,
 rate-limit pruning, and chunked upload guard."""
+import hashlib
 import pytest
 from collections import deque
 from httpx import AsyncClient, ASGITransport
 from bson import ObjectId
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock
 from pymongo.errors import DuplicateKeyError
 
 from app.config import Settings, settings
 from app.main import app
 from app.dependencies import get_db, get_current_active_user, get_optional_current_user
-from app.utils.security import hash_password, create_refresh_token
+from app.utils.security import hash_password, create_refresh_token, decode_refresh_token
 
 BASE = "/api/v1/auth"
 
@@ -37,6 +38,8 @@ def _mock_db(users_find=None, update_side_effect=None):
     db = MagicMock()
     db.users.find_one = AsyncMock(return_value=users_find)
     db.users.update_one = AsyncMock(side_effect=update_side_effect)
+    db.refresh_tokens.find_one = AsyncMock(return_value=None)
+    db.refresh_tokens.update_many = AsyncMock()
     return db
 
 
@@ -77,11 +80,22 @@ async def test_refresh_rejects_malformed_sub():
 @pytest.mark.asyncio
 async def test_refresh_rejects_inactive_user():
     token = create_refresh_token(subject=str(USER_INACTIVE["_id"]))
+    payload = decode_refresh_token(token)
     db = _mock_db(users_find=USER_INACTIVE)
+    db.refresh_tokens.find_one = AsyncMock(return_value={
+        "_id": payload["jti"],
+        "user_id": str(USER_INACTIVE["_id"]),
+        "token_hash": hashlib.sha256(token.encode()).hexdigest(),
+        "family_id": payload["jti"],
+        "token_version": 0,
+        "expires_at": datetime.now(timezone.utc) + timedelta(days=1),
+        "revoked_at": None,
+    })
     app.dependency_overrides[get_db] = lambda: db
     async with await _client() as client:
         resp = await client.post(f"{BASE}/refresh-token", json={"refresh_token": token})
     assert resp.status_code == 401
+    db.refresh_tokens.update_many.assert_awaited()
 
 
 @pytest.mark.asyncio
@@ -180,6 +194,71 @@ async def test_predict_chunked_oversized_returns_413():
         assert exc.value.status_code == 413
     finally:
         app_settings.MAX_UPLOAD_SIZE = original
+
+
+@pytest.mark.asyncio
+async def test_upload_body_limit_middleware_rejects_declared_large_body():
+    from app.main import UploadBodyLimitMiddleware
+
+    called = []
+
+    async def inner(scope, receive, send):
+        called.append(True)
+
+    sent = []
+
+    async def send(message):
+        sent.append(message)
+
+    async def receive():
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    middleware = UploadBodyLimitMiddleware(inner, max_body_size=100)
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/api/v1/predict",
+        "headers": [(b"content-length", b"999999")],
+    }
+    await middleware(scope, receive, send)
+
+    assert called == []
+    assert sent[0]["type"] == "http.response.start"
+    assert sent[0]["status"] == 413
+    assert b"Image too large" in sent[1]["body"]
+
+
+@pytest.mark.asyncio
+async def test_upload_body_limit_middleware_rejects_streamed_large_body():
+    from app.main import UploadBodyLimitMiddleware
+
+    async def inner(scope, receive, send):
+        while True:
+            message = await receive()
+            if not message.get("more_body"):
+                break
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b"ok"})
+
+    chunks = [
+        {"type": "http.request", "body": b"x" * 60, "more_body": True},
+        {"type": "http.request", "body": b"x" * 60, "more_body": False},
+    ]
+
+    async def receive():
+        return chunks.pop(0) if chunks else {"type": "http.request", "body": b"", "more_body": False}
+
+    sent = []
+
+    async def send(message):
+        sent.append(message)
+
+    middleware = UploadBodyLimitMiddleware(inner, max_body_size=100)
+    scope = {"type": "http", "method": "POST", "path": "/api/v1/predict", "headers": []}
+    await middleware(scope, receive, send)
+
+    assert sent[0]["status"] == 413
+    assert b"Image too large" in sent[1]["body"]
 
 
 @pytest.mark.asyncio

@@ -1,8 +1,12 @@
+import hashlib
+import hmac
+from datetime import datetime, timedelta, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
-from datetime import datetime, timezone
 from bson import ObjectId
 from pymongo.errors import DuplicateKeyError
+
 from app.config import settings
 from app.dependencies import get_db, get_current_active_user
 from app.utils.security import (
@@ -12,7 +16,6 @@ from app.utils.security import (
     create_refresh_token,
     decode_refresh_token,
 )
-
 from app.schemas.user import (
     UserRegister,
     UserLogin,
@@ -57,11 +60,89 @@ def require_database(database):
     return database
 
 
+# ---------- Refresh-token storage helpers ----------
+# Refresh tokens are opaque to the client and stored only as SHA-256 hashes.
+# Each token has a unique `jti` plus a `family_id` shared by every token in one
+# login chain, so rotation can be tracked and token replay can revoke the whole
+# chain. Access and refresh tokens also carry `tv` (the user's token_version);
+# changing the password bumps the version and invalidates every old token.
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _as_utc(value):
+    """PyMongo returns naive UTC datetimes; normalize before comparing."""
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def _hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _token_version(user: dict) -> int:
+    """Existing users created before token versioning have no field -> 0."""
+    try:
+        return int(user.get("token_version", 0) or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+async def _store_refresh_token(
+    db,
+    token: str,
+    *,
+    user_id: str,
+    token_version: int,
+    family_id: str | None = None,
+    now: datetime | None = None,
+) -> str:
+    payload = decode_refresh_token(token)
+    jti = payload.get("jti") if payload else None
+    if not isinstance(jti, str) or not jti:
+        raise RuntimeError("Issued refresh token has no jti")
+    issued = now or _utcnow()
+    await db.refresh_tokens.insert_one({
+        "_id": jti,
+        "user_id": user_id,
+        "token_hash": _hash_token(token),
+        "family_id": family_id or jti,
+        "token_version": token_version,
+        "created_at": issued,
+        "expires_at": issued + timedelta(days=settings.JWT_REFRESH_TOKEN_EXPIRE_DAYS),
+        "revoked_at": None,
+        "replaced_by": None,
+    })
+    return token
+
+
+async def _revoke_refresh_family(db, family_id: str, now: datetime | None = None) -> None:
+    await db.refresh_tokens.update_many(
+        {"family_id": family_id, "revoked_at": None},
+        {"$set": {"revoked_at": now or _utcnow()}},
+    )
+
+
+async def _revoke_all_user_tokens(db, user_id: str, now: datetime | None = None) -> None:
+    await db.refresh_tokens.update_many(
+        {"user_id": user_id, "revoked_at": None},
+        {"$set": {"revoked_at": now or _utcnow()}},
+    )
+
+
 @router.post(
     "/register",
     response_model=DataResponse[UserOut],
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(rate_limit(5, 60, "auth.register"))],
+    dependencies=[Depends(rate_limit(
+        settings.REGISTER_RATE_LIMIT,
+        settings.RATE_LIMIT_WINDOW_SECONDS,
+        "auth.register",
+    ))],
 )
 async def register(
     data: UserRegister,
@@ -82,6 +163,7 @@ async def register(
         "full_name": data.full_name,
         "role": "farmer",
         "is_active": True,
+        "token_version": 0,
         "created_at": datetime.now(timezone.utc),
         "updated_at": datetime.now(timezone.utc),
     }
@@ -115,7 +197,11 @@ async def register(
 @router.post(
     "/login",
     response_model=TokenResponse,
-    dependencies=[Depends(rate_limit(5, 60, "auth.login"))],
+    dependencies=[Depends(rate_limit(
+        settings.LOGIN_RATE_LIMIT,
+        settings.RATE_LIMIT_WINDOW_SECONDS,
+        "auth.login",
+    ))],
 )
 async def login(
     data: UserLogin,
@@ -137,17 +223,20 @@ async def login(
     if not user.get("is_active", True):
         raise HTTPException(401, "Account is inactive")
 
+    user_id = str(user["_id"])
+    tv = _token_version(user)
+
     access_token = create_access_token(
-        subject=str(user["_id"]),
+        subject=user_id,
         extra={
             "email": user["email"],
             "role": user["role"],
         },
+        token_version=tv,
     )
 
-    refresh_token = create_refresh_token(
-        subject=str(user["_id"])
-    )
+    refresh_token = create_refresh_token(subject=user_id, token_version=tv)
+    await _store_refresh_token(db, refresh_token, user_id=user_id, token_version=tv)
 
     return TokenResponse(
         access_token=access_token,
@@ -178,12 +267,14 @@ async def get_me(
     )
 
 
-# Refresh tokens are not rotated: the presented refresh token is echoed back
-# unchanged. Logout is client-side only — the SPA simply discards both tokens;
-# there is no server-side revocation list.
 @router.post(
     "/refresh-token",
     response_model=TokenResponse,
+    dependencies=[Depends(rate_limit(
+        settings.REFRESH_RATE_LIMIT,
+        settings.RATE_LIMIT_WINDOW_SECONDS,
+        "auth.refresh",
+    ))],
 )
 async def refresh(
     body: RefreshTokenRequest,
@@ -195,16 +286,82 @@ async def refresh(
     if payload is None:
         raise HTTPException(401, "Invalid refresh token")
 
-    user_id = payload["sub"]
+    jti = payload.get("jti")
+    user_id = payload.get("sub")
+    if (
+        not isinstance(jti, str)
+        or not jti
+        or not isinstance(user_id, str)
+        or not ObjectId.is_valid(user_id)
+    ):
+        raise HTTPException(401, "Invalid refresh token")
 
-    # A malformed sub would make ObjectId() raise — reject as 401, not 500.
-    if not ObjectId.is_valid(user_id):
+    now = _utcnow()
+    token_doc = await db.refresh_tokens.find_one({"_id": jti})
+    if not token_doc:
+        # Unknown token (never issued here, or issued before rotation was
+        # enabled): reject. Users simply sign in again.
+        raise HTTPException(401, "Invalid refresh token")
+
+    family_id = token_doc.get("family_id") or jti
+    stored_hash = token_doc.get("token_hash")
+    if not isinstance(stored_hash, str) or not hmac.compare_digest(
+        stored_hash, _hash_token(body.refresh_token)
+    ):
+        raise HTTPException(401, "Invalid refresh token")
+
+    # Replay protection: a token that was already rotated or revoked must not
+    # work again. Revoke the whole chain so a stolen token cannot keep a
+    # session alive after the legitimate client rotates it.
+    if token_doc.get("revoked_at") is not None:
+        await _revoke_refresh_family(db, family_id, now)
+        raise HTTPException(401, "Invalid refresh token")
+
+    expires_at = _as_utc(token_doc.get("expires_at"))
+    if expires_at is None or expires_at <= now:
+        raise HTTPException(401, "Invalid refresh token")
+
+    token_tv = _token_version(token_doc)
+    if token_doc.get("user_id") != user_id or payload.get("tv", 0) != token_tv:
+        await _revoke_refresh_family(db, family_id, now)
         raise HTTPException(401, "Invalid refresh token")
 
     user = await db.users.find_one({"_id": ObjectId(user_id)})
-
     if not user or not user.get("is_active", True):
-        raise HTTPException(401, "User not found")
+        await _revoke_refresh_family(db, family_id, now)
+        raise HTTPException(401, "Invalid refresh token")
+
+    current_tv = _token_version(user)
+    if current_tv != token_tv:
+        # Password change (or admin bump) invalidated every old session.
+        await _revoke_all_user_tokens(db, user_id, now)
+        raise HTTPException(401, "Invalid refresh token")
+
+    new_refresh = create_refresh_token(subject=user_id, token_version=current_tv)
+    new_payload = decode_refresh_token(new_refresh)
+    new_jti = new_payload.get("jti") if new_payload else None
+    if not isinstance(new_jti, str) or not new_jti:
+        raise HTTPException(401, "Invalid refresh token")
+
+    # Atomic consume of the presented token. If two requests race with the
+    # same token, only one update matches revoked_at=None; the loser is
+    # treated as a replay and kills the family.
+    updated = await db.refresh_tokens.find_one_and_update(
+        {"_id": jti, "revoked_at": None, "token_hash": stored_hash},
+        {"$set": {"revoked_at": now, "replaced_by": new_jti}},
+    )
+    if updated is None:
+        await _revoke_refresh_family(db, family_id, now)
+        raise HTTPException(401, "Invalid refresh token")
+
+    await _store_refresh_token(
+        db,
+        new_refresh,
+        user_id=user_id,
+        token_version=current_tv,
+        family_id=family_id,
+        now=now,
+    )
 
     access_token = create_access_token(
         subject=user_id,
@@ -212,14 +369,54 @@ async def refresh(
             "email": user["email"],
             "role": user["role"],
         },
+        token_version=current_tv,
     )
 
     return TokenResponse(
         access_token=access_token,
-        refresh_token=body.refresh_token,
+        refresh_token=new_refresh,
         token_type="bearer",
         expires_in=settings.JWT_ACCESS_TOKEN_EXPIRE_MINUTES * 60,
     )
+
+
+@router.post(
+    "/logout",
+    response_model=dict,
+    dependencies=[Depends(rate_limit(
+        settings.LOGOUT_RATE_LIMIT,
+        settings.RATE_LIMIT_WINDOW_SECONDS,
+        "auth.logout",
+    ))],
+)
+async def logout(
+    body: RefreshTokenRequest,
+    db: AsyncIOMotorDatabase = Depends(get_db),
+):
+    """Revoke the refresh-token chain for this session.
+
+    Idempotent and deliberately generic: an unknown, expired or already
+    revoked token still returns success so the endpoint cannot be used to
+    probe token state. Access tokens stay stateless and expire on their own.
+    """
+    db = require_database(db)
+    payload = decode_refresh_token(body.refresh_token)
+    if payload is not None:
+        jti = payload.get("jti")
+        if isinstance(jti, str) and jti:
+            token_doc = await db.refresh_tokens.find_one({"_id": jti})
+            stored_hash = token_doc.get("token_hash") if token_doc else None
+            if (
+                token_doc
+                and isinstance(stored_hash, str)
+                and hmac.compare_digest(stored_hash, _hash_token(body.refresh_token))
+            ):
+                await _revoke_refresh_family(db, token_doc.get("family_id") or jti)
+
+    return {
+        "success": True,
+        "message": "Logged out",
+    }
 
 
 @router.patch(
@@ -268,6 +465,11 @@ async def update_me(
 @router.post(
     "/change-password",
     response_model=dict,
+    dependencies=[Depends(rate_limit(
+        settings.CHANGE_PASSWORD_RATE_LIMIT,
+        settings.RATE_LIMIT_WINDOW_SECONDS,
+        "auth.change_password",
+    ))],
 )
 async def change_password(
     body: ChangePassword,
@@ -278,13 +480,21 @@ async def change_password(
     if not verify_password(body.old_password, current_user["hashed_password"]):
         raise HTTPException(400, "Old password is incorrect")
 
+    now = datetime.now(timezone.utc)
+    # Bump token_version atomically (missing field becomes 1 for existing
+    # users) and revoke every refresh chain for this account. Old access
+    # tokens then fail the version check in dependencies.py.
     await db.users.update_one(
         {"_id": current_user["_id"]},
-        {"$set": {
-            "hashed_password": hash_password(body.new_password),
-            "updated_at": datetime.now(timezone.utc),
-        }},
+        {
+            "$set": {
+                "hashed_password": hash_password(body.new_password),
+                "updated_at": now,
+            },
+            "$inc": {"token_version": 1},
+        },
     )
+    await _revoke_all_user_tokens(db, str(current_user["_id"]), now)
 
     return {
         "success": True,

@@ -3,41 +3,52 @@ __pycache__
 venv/
 .venv/
 .git
-# Never bake secrets into the image (provided via Cloud Run env vars)
-.env
-*.db
-*.sqlite3
-
-# IMPORTANT: YE BADA DATASET IGNORE KARO
-plantvillage_dataset/
-
-# Dev image assets stay out of the production image
-*.jpg
-*.jpeg
-*.png
-
-# Local dev/runtime artifacts
-logs/
-uploads/
+.github/
 .pytest_cache/
 .coverage
 htmlcov/
+
+# Secrets and local env files: never bake into the image
+.env
+.env.*
+docker-test.env
+docker-test.env.err
+*.db
+*.sqlite3
+
+# Local dataset, training output, uploads and dev sample assets
+plantvillage_dataset/
+agriscan_model/
+runs/
+logs/
+uploads/
+test_images/
+*.cache
+structure.txt
+
+# Tests and dev tooling are not needed in the production image
+tests/
+requirements-dev.txt
+pytest.ini
+README.md
 
 # Docker/dev config files are not needed inside the image
 Dockerfile
 .dockerignore
 docker-compose.yml
 
-# Trained-model/binary weights excluded by default...
+# Trained weights excluded by default...
 *.pt
 *.pth
 *.h5
+*.jpg
+*.jpeg
+*.png
 
 # ...but these runtime assets ARE required in the production image:
-# - models/best.pt: loaded at import time by DiseasePredictor (startup crash if missing)
-# - test_images/:   mounted via StaticFiles(directory="test_images") in app/main.py
+# - models/best.pt: loaded at startup by DiseasePredictor
+# - models/domain_guard.npz: DomainGuard reference data
+# - yolov8n-cls.pt: ImageNet plant-gate model
 !models/best.pt
-!test_images/
-!test_images/**
-!yolov8n-cls.pt
 !models/domain_guard.npz
+!yolov8n-cls.pt

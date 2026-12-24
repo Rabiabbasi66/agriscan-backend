@@ -81,6 +81,22 @@ class Settings(BaseSettings):
     # Upload security: maximum accepted image size in bytes (10 MB default).
     MAX_UPLOAD_SIZE: int = 10_485_760  # 10 MB — predict is the only consumer
 
+    # Rate limits (per client IP, sliding window). State is in-process; see
+    # app/utils/ratelimit.py for the multi-worker limitation.
+    RATE_LIMIT_WINDOW_SECONDS: int = 60
+    LOGIN_RATE_LIMIT: int = 5
+    REGISTER_RATE_LIMIT: int = 5
+    REFRESH_RATE_LIMIT: int = 30
+    LOGOUT_RATE_LIMIT: int = 20
+    CHANGE_PASSWORD_RATE_LIMIT: int = 5
+    PREDICT_RATE_LIMIT: int = 10
+
+    # Number of trusted reverse-proxy hops in front of the app. 0 (default)
+    # ignores X-Forwarded-For and uses the direct peer address. Set it only
+    # when the app really runs behind that many proxies (e.g. 1 on Modal), so
+    # clients cannot spoof their IP with a forwarded header.
+    TRUSTED_PROXY_HOPS: int = Field(default=0, ge=0, le=10)
+
     # MongoDB (Local Compass)
     # MONGODB_URI / MONGODB_DB_NAME are read from the environment or the local
     # .env file. Never hardcode real credentials here — set them in .env only.
@@ -124,6 +140,9 @@ class Settings(BaseSettings):
     # AI Model — trained PlantVillage classifier (38 classes). Paths are
     # resolved relative to backend/, independent of the shell CWD.
     YOLO_MODEL_PATH: str = "models/best.pt"
+    # Optional SHA-256 hex digest of models/best.pt. Empty disables the check;
+    # set it in production to refuse corrupted or swapped weights.
+    MODEL_SHA256: str = ""
     # Minimum top-1 confidence required to report a class; below it the API
     # returns detected=false instead of guessing a disease.
     YOLO_CONFIDENCE_THRESHOLD: float = 0.40
