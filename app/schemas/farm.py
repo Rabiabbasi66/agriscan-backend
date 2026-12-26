@@ -16,10 +16,12 @@ class FarmCreate(BaseModel):
 
 class FarmUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=2, max_length=120)
-    description: Optional[str] = None
-    address: Optional[str] = None
+    # Length caps match FarmCreate so PATCH cannot store values larger than
+    # what creation accepts.
+    description: Optional[str] = Field(None, max_length=500)
+    address: Optional[str] = Field(None, max_length=300)
     total_area: Optional[float] = Field(None, gt=0)
-    crop_type: Optional[str] = None
+    crop_type: Optional[str] = Field(None, max_length=60)
 
 
 class FarmOut(BaseModel):

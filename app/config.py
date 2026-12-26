@@ -80,6 +80,8 @@ class Settings(BaseSettings):
 
     # Upload security: maximum accepted image size in bytes (10 MB default).
     MAX_UPLOAD_SIZE: int = 10_485_760  # 10 MB — predict is the only consumer
+    # Maximum accepted body size for non-upload API requests (JSON/form).
+    MAX_JSON_BODY_SIZE: int = 1_048_576  # 1 MB
 
     # Rate limits (per client IP, sliding window). State is in-process; see
     # app/utils/ratelimit.py for the multi-worker limitation.
@@ -140,9 +142,13 @@ class Settings(BaseSettings):
     # AI Model — trained PlantVillage classifier (38 classes). Paths are
     # resolved relative to backend/, independent of the shell CWD.
     YOLO_MODEL_PATH: str = "models/best.pt"
-    # Optional SHA-256 hex digest of models/best.pt. Empty disables the check;
-    # set it in production to refuse corrupted or swapped weights.
-    MODEL_SHA256: str = ""
+    # SHA-256 hex digests of the bundled artifacts. Defaults verify the
+    # committed files so corrupted or swapped weights are refused out of the
+    # box. Override after an approved retrain, or set to an empty string to
+    # disable the check.
+    MODEL_SHA256: str = "6acda9f6a9f64068e3703bfea83362c5edc5b2c19ce990950446fdfec135b759"
+    PLANT_GATE_SHA256: str = "11fa19f2aea79bc960d680a13f82f22105982b325eb9e17a4a5e1a9f8245980a"
+    DOMAIN_REFERENCE_SHA256: str = "ac25ef9888500f8db805ca8f314e5c738d48bf1c85e03f85ab8648c18c012cad"
     # Minimum top-1 confidence required to report a class; below it the API
     # returns detected=false instead of guessing a disease.
     YOLO_CONFIDENCE_THRESHOLD: float = 0.40
@@ -181,6 +187,10 @@ def get_settings() -> Settings:
         raise RuntimeError(
             "JWT_SECRET_KEY is missing or shorter than 32 characters. "
             "Set a strong random secret in the environment before starting."
+        )
+    if s.JWT_ALGORITHM.upper() != "HS256":
+        raise RuntimeError(
+            "JWT_ALGORITHM must be HS256: token decoding is pinned to HS256."
         )
     return s
 

@@ -19,6 +19,8 @@ os.environ.setdefault(
     "YOLO_CONFIG_DIR",
     os.path.join(tempfile.gettempdir(), "Ultralytics-test"),
 )
+# Exercise the same safe checkpoint loading used by Docker/Modal/Space.
+os.environ.setdefault("ULTRALYTICS_SAFE_LOAD", "1")
 
 import pytest
 

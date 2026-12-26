@@ -22,6 +22,7 @@
 # from the reference artifact so retraining can refresh them.
 from __future__ import annotations
 
+import hashlib
 import logging
 import threading
 from dataclasses import dataclass
@@ -54,6 +55,17 @@ class DomainReferenceMissing(RuntimeError):
     """The calibrated reference artifact is absent."""
 
 
+def verify_artifact_checksum(path: Path, expected: str | None) -> None:
+    """Verify an optional SHA-256 hex digest before loading the artifact."""
+    if not expected:
+        return
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    if digest.lower() != expected.strip().lower():
+        raise DomainReferenceMissing(
+            "Model artifact checksum mismatch; the file may be corrupted or replaced"
+        )
+
+
 @dataclass
 class DomainDecision:
     supported: bool
@@ -74,6 +86,10 @@ class DomainGuard:
         if not reference_path.is_file():
             raise DomainReferenceMissing(f"Domain reference not found: {reference_path}")
 
+        settings = get_settings()
+        verify_artifact_checksum(model_path, settings.PLANT_GATE_SHA256)
+        verify_artifact_checksum(reference_path, settings.DOMAIN_REFERENCE_SHA256)
+
         self.model_path = model_path
         self.model = YOLO(str(model_path))
         if getattr(self.model, "task", None) != "classify":
@@ -87,14 +103,14 @@ class DomainGuard:
             )
         self.plant_indices = np.array(found)
 
-        ref = np.load(reference_path)
+        # allow_pickle=False is explicit: only plain numeric arrays are read.
+        ref = np.load(reference_path, allow_pickle=False)
         centroids = ref["centroids"].astype(np.float32)
         norms = np.linalg.norm(centroids, axis=1, keepdims=True)
         self.centroids = centroids / np.maximum(norms, 1e-9)
         self.style_threshold = float(ref["style_threshold"])
         self.image_size = int(ref["imgsz"]) if "imgsz" in ref else 224
 
-        settings = get_settings()
         self.plant_threshold = float(settings.PLANT_SCORE_THRESHOLD)
         self.blur_threshold = float(settings.BLUR_VARIANCE_THRESHOLD)
 

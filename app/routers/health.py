@@ -1,13 +1,18 @@
+import asyncio
+import logging
+import time
+
 from fastapi import APIRouter
 from app.database import get_client
 from app.config import settings
-import logging
-import time
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/health")
 _start_time = time.time()
+# Public probe: never let a stalled database hold the request open for the
+# full server-selection timeout (20 s).
+_DB_PING_TIMEOUT_SECONDS = 3.0
 
 
 @router.get("", summary="Health check")
@@ -28,8 +33,13 @@ async def health_full():
         logger.warning("Health check: MongoDB is not connected")
     else:
         try:
-            await client.admin.command("ping")
+            await asyncio.wait_for(
+                client.admin.command("ping"),
+                timeout=_DB_PING_TIMEOUT_SECONDS,
+            )
             db_ok = True
+        except asyncio.TimeoutError:
+            logger.warning("Health check: MongoDB ping timed out")
         except Exception:
             logger.warning("Health check: MongoDB ping failed", exc_info=True)
 

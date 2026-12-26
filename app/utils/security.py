@@ -33,10 +33,12 @@ def _create_token(data: dict, expire_delta: timedelta):
     payload["iat"] = now
     payload["exp"] = now + expire_delta
 
+    # Creation is pinned to the same algorithm as decoding so the two can
+    # never diverge; startup also rejects any JWT_ALGORITHM other than HS256.
     return jwt.encode(
         payload,
         settings.JWT_SECRET_KEY,
-        algorithm=settings.JWT_ALGORITHM,
+        algorithm=_DECODE_ALGORITHMS[0],
     )
 
 

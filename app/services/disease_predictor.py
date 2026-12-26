@@ -13,18 +13,25 @@ import io
 import logging
 import threading
 import time
-import warnings
 from pathlib import Path
 
 import numpy as np
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-# Decompression-bomb guard: refuse images above 100 MP before decoding.
-# Pillow's own warning threshold is 100 MP and its error threshold is 200 MP,
-# so the explicit dimension check below is required as well.
-MAX_IMAGE_PIXELS = 100_000_000
+# Decompression-bomb guard: refuse images above 25 MP before decoding.
+# The model sees at most 512 px (MAX_INFERENCE_EDGE), so a larger image only
+# adds decode memory (about 75 MB of RGB pixels at 25 MP). Pillow's warning
+# fires at this limit and its error at 2x, so the explicit header dimension
+# check in _preprocess is still required before any decode.
+MAX_IMAGE_PIXELS = 25_000_000
 Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
+
+# FastAPI's threadpool can run many predictions at once. Only this many may
+# decode a full-resolution bitmap at the same time, which bounds peak memory
+# for concurrent large uploads.
+_DECODE_CONCURRENCY = 2
+_decode_semaphore = threading.BoundedSemaphore(_DECODE_CONCURRENCY)
 
 from app.config import get_settings
 from app.services.disease_info import get_category, get_disease_info
@@ -38,8 +45,9 @@ MODEL_NAME = "YOLOv8n-cls"
 # backend/ — weights are resolved relative to the package, not the shell CWD.
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 
-# Pillow formats the scanner accepts. Anything else is an unsupported format.
-SUPPORTED_FORMATS = {"JPEG", "PNG", "WEBP", "BMP", "TIFF"}
+# Pillow formats the scanner accepts. Must match the magic-byte check in
+# app/routers/predict.py (JPEG, PNG, WebP).
+SUPPORTED_FORMATS = {"JPEG", "PNG", "WEBP"}
 
 # Longest edge handed to the model. The classifier resizes to imgsz internally,
 # so decoding a multi-megapixel drone frame only wastes CPU/bandwidth here.
@@ -76,6 +84,37 @@ def verify_model_checksum(model_path: str | Path, expected: str | None) -> None:
         )
 
 
+def _feature_capture_hook(buffer: dict):
+    """Return a hook that stores the classifier embedding in ``buffer``.
+
+    The hook must stay a plain function. A bound method would reference the
+    predictor (and its threading lock), and Ultralytics deep-copies the model
+    on every predict() call, which cannot copy a lock.
+    """
+    def _hook(_module, inputs):
+        buffer["features"] = inputs[0].detach()
+
+    return _hook
+
+
+def _ordered_class_names(names) -> list[str]:
+    """Return checkpoint class names in class-index order.
+
+    Ultralytics stores names as {index: label}. Sort by numeric key instead of
+    assuming contiguous 0..N-1 keys, so a checkpoint with a gap does not raise
+    KeyError while the model is being loaded.
+    """
+    if isinstance(names, dict):
+        try:
+            keys = sorted(names, key=lambda k: int(k))
+        except (TypeError, ValueError) as exc:
+            raise ModelNotReadyError(
+                "Checkpoint class names must use numeric keys"
+            ) from exc
+        return [str(names[k]) for k in keys]
+    return [str(name) for name in names]
+
+
 class DiseasePredictor:
     def __init__(self, model_path: str | Path | None = None):
         settings = get_settings()
@@ -101,7 +140,7 @@ class DiseasePredictor:
         names = getattr(self.model, "names", None) or {}
         if not names:
             raise ModelNotReadyError("Checkpoint contains no class names")
-        self.class_names = [names[i] for i in range(len(names))]
+        self.class_names = _ordered_class_names(names)
         self.num_classes = len(self.class_names)
 
         # Image size used during training (224 for this checkpoint).
@@ -116,11 +155,14 @@ class DiseasePredictor:
         # a second forward pass; the domain guard scores it. Inference is
         # serialised by self._lock, so a single buffer is safe.
         self._features = None
+        self._feature_buffer: dict = {"features": None}
         self._feature_hook = None
         try:
             # YOLO -> ClassificationModel -> Sequential(nn.Module) -> Classify
             target = self.model.model.model[-1].linear
-            self._feature_hook = target.register_forward_pre_hook(self._capture_features)
+            self._feature_hook = target.register_forward_pre_hook(
+                _feature_capture_hook(self._feature_buffer)
+            )
         except (AttributeError, IndexError):
             logger.warning("Classifier embedding unavailable; feature domain signal disabled")
 
@@ -129,17 +171,14 @@ class DiseasePredictor:
             self.model_path, model_task, self.num_classes, self.image_size,
         )
 
-    def _capture_features(self, _module, inputs):
-        self._features = inputs[0].detach()
-
     # ── preprocessing ─────────────────────────────────────────────────────
     def _preprocess(self, image_bytes: bytes) -> Image.Image:
         """Decode an upload into an RGB PIL image ready for inference."""
         try:
-            with warnings.catch_warnings():
-                # Pillow only warns between 100 MP and 200 MP. Treat that
-                # warning as an error so the image is not decoded first.
-                warnings.simplefilter("error", Image.DecompressionBombWarning)
+            # Bounded concurrency: hold a decode slot until the decoded bitmap
+            # has been reduced to the 512 px inference input, so concurrent
+            # full-resolution bitmaps never pile up in memory.
+            with _decode_semaphore:
                 with Image.open(io.BytesIO(image_bytes)) as source:
                     image_format = (source.format or "").upper()
                     if image_format and image_format not in SUPPORTED_FORMATS:
@@ -148,11 +187,14 @@ class DiseasePredictor:
                             f"Use {', '.join(sorted(SUPPORTED_FORMATS))}."
                         )
 
+                    # Read the header size before any pixel decode. This rejects
+                    # images above 25 MP without relying on process-global
+                    # warning filters (which are not thread-safe).
                     width, height = source.size
                     if width * height > MAX_IMAGE_PIXELS:
                         raise InvalidImageError(
                             "Image is too large to analyse. "
-                            "Use an image below 100 megapixels."
+                            "Use an image below 25 megapixels."
                         )
 
                     # JPEG only: decode straight to a reduced DCT scale instead
@@ -160,19 +202,15 @@ class DiseasePredictor:
                     # identical top-1 labels on upscaled dataset images).
                     source.draft("RGB", (MAX_INFERENCE_EDGE, MAX_INFERENCE_EDGE))
                     image = ImageOps.exif_transpose(source).convert("RGB")
+
+                if max(image.size) > MAX_INFERENCE_EDGE:
+                    image.thumbnail((MAX_INFERENCE_EDGE, MAX_INFERENCE_EDGE), Image.BILINEAR)
+
+                return image
         except InvalidImageError:
             raise
-        except Image.DecompressionBombWarning as exc:
-            raise InvalidImageError(
-                "Image is too large to analyse. Use an image below 100 megapixels."
-            ) from exc
         except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
             raise InvalidImageError("File is not a readable image") from exc
-
-        if max(image.size) > MAX_INFERENCE_EDGE:
-            image.thumbnail((MAX_INFERENCE_EDGE, MAX_INFERENCE_EDGE), Image.BILINEAR)
-
-        return image
 
     # ── inference ─────────────────────────────────────────────────────────
     def predict(self, image_bytes: bytes) -> dict:
@@ -204,16 +242,24 @@ class DiseasePredictor:
             image.transpose(Image.FLIP_TOP_BOTTOM),
         ]
         with self._lock:
+            # Clear the previous call's embedding first: if the hook does not
+            # fire for this batch, a stale vector must never validate the image.
+            self._features = None
+            buffer = getattr(self, "_feature_buffer", None)
+            if buffer is not None:
+                buffer["features"] = None
             full_results = self.model.predict(
                 source=variants, imgsz=self.image_size, verbose=False,
             )
             # The pre-hook fires once per image in the batch; keep the mean
             # embedding so the domain guard always sees one 1280-d vector.
-            if self._features is not None:
-                feat = self._features.detach().float()
+            captured = buffer.get("features") if buffer is not None else None
+            if captured is not None:
+                feat = captured.detach().float()
                 if feat.dim() > 1:
                     feat = feat.mean(dim=0)
                 features = feat.numpy().reshape(-1)
+                self._features = captured
             else:
                 features = None
         inference_ms = round((time.perf_counter() - inference_start) * 1000, 2)

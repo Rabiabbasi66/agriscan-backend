@@ -5,8 +5,10 @@ from datetime import datetime, timedelta, timezone
 
 import jwt
 import pytest
+from bson import ObjectId
+from fastapi.routing import APIRoute
 from httpx import ASGITransport, AsyncClient
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 from app.main import app
 from app.config import Settings, get_settings
@@ -210,3 +212,190 @@ async def test_predict_accepts_png_signature():
         )
     assert resp.status_code in (400, 415, 503)  # past the signature check
     assert resp.status_code != 422
+
+
+# ---------- Phase 1: body limits, CORS on errors, optional auth ----------
+
+ALLOWED_ORIGIN = "https://agriscan-3d.netlify.app"
+
+
+def test_token_creation_pinned_to_hs256(monkeypatch):
+    monkeypatch.setattr(security.settings, "JWT_ALGORITHM", "HS384")
+    token = security.create_access_token("user-1")
+    assert jwt.get_unverified_header(token)["alg"] == "HS256"
+    assert security.decode_access_token(token) is not None
+
+
+def test_non_hs256_algorithm_refuses_startup(monkeypatch):
+    monkeypatch.setenv("JWT_ALGORITHM", "RS256")
+    get_settings.cache_clear()
+    try:
+        with pytest.raises(RuntimeError):
+            get_settings()
+    finally:
+        monkeypatch.delenv("JWT_ALGORITHM", raising=False)
+        get_settings.cache_clear()
+
+
+@pytest.mark.asyncio
+async def test_declared_oversize_predict_413_has_cors_headers():
+    size = get_settings().MAX_UPLOAD_SIZE + 64 * 1024 + 1
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        resp = await client.post(
+            "/api/v1/predict",
+            content=b"x" * size,
+            headers={
+                "Content-Type": "multipart/form-data; boundary=----test",
+                "Origin": ALLOWED_ORIGIN,
+            },
+        )
+    assert resp.status_code == 413
+    assert resp.json() == {"detail": "Image too large"}
+    assert resp.headers.get("access-control-allow-origin") == ALLOWED_ORIGIN
+
+
+@pytest.mark.asyncio
+async def test_streamed_oversize_predict_returns_413_with_cors():
+    """A chunked body with no Content-Length must return 413, not the
+    framework's generic 400 parse error, and keep CORS headers."""
+    size = get_settings().MAX_UPLOAD_SIZE + 64 * 1024 + 1
+
+    async def body():
+        remaining = size
+        while remaining > 0:
+            chunk = b"x" * min(1024 * 1024, remaining)
+            remaining -= len(chunk)
+            yield chunk
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        resp = await client.post(
+            "/api/v1/predict",
+            content=body(),
+            headers={
+                "Content-Type": "multipart/form-data; boundary=----test",
+                "Origin": ALLOWED_ORIGIN,
+            },
+        )
+    assert resp.status_code == 413
+    assert resp.json() == {"detail": "Image too large"}
+    assert resp.headers.get("access-control-allow-origin") == ALLOWED_ORIGIN
+
+
+@pytest.mark.asyncio
+async def test_upload_guard_replaces_parse_error_400_with_413():
+    """Unit check: when FastAPI catches the aborted body and answers 400,
+    the guard replaces that response with 413."""
+    from app.main import UploadBodyLimitMiddleware
+
+    async def inner(scope, receive, send):
+        try:
+            while True:
+                message = await receive()
+                if not message.get("more_body"):
+                    break
+        except Exception:
+            await send({"type": "http.response.start", "status": 400, "headers": []})
+            await send({"type": "http.response.body", "body": b"parse error"})
+            return
+
+    chunks = [
+        {"type": "http.request", "body": b"x" * 60, "more_body": True},
+        {"type": "http.request", "body": b"x" * 60, "more_body": True},
+        {"type": "http.request", "body": b"", "more_body": False},
+    ]
+
+    async def receive():
+        return chunks.pop(0)
+
+    sent = []
+
+    async def send(message):
+        sent.append(message)
+
+    middleware = UploadBodyLimitMiddleware(inner, max_body_size=100)
+    scope = {"type": "http", "method": "POST", "path": "/api/v1/predict", "headers": []}
+    await middleware(scope, receive, send)
+
+    assert sent[0]["type"] == "http.response.start"
+    assert sent[0]["status"] == 413
+    assert b"Image too large" in sent[1]["body"]
+    assert len(sent) == 2
+
+
+@pytest.mark.asyncio
+async def test_json_body_over_limit_returns_413_with_cors():
+    size = get_settings().MAX_JSON_BODY_SIZE + 16
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        resp = await client.post(
+            "/api/v1/auth/login",
+            content=b"x" * size,
+            headers={"Content-Type": "application/json", "Origin": ALLOWED_ORIGIN},
+        )
+    assert resp.status_code == 413
+    assert resp.json() == {"detail": "Request body too large"}
+    assert resp.headers.get("access-control-allow-origin") == ALLOWED_ORIGIN
+
+
+@pytest.mark.asyncio
+async def test_login_password_and_refresh_token_length_caps():
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        long_password = await client.post(
+            "/api/v1/auth/login",
+            json={"email": "nobody@x.io", "password": "x" * 200},
+        )
+        long_token = await client.post(
+            "/api/v1/auth/refresh-token",
+            json={"refresh_token": "x" * 5000},
+        )
+    assert long_password.status_code == 422
+    assert long_token.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_optional_auth_deleted_or_inactive_user_returns_401(monkeypatch):
+    fake_database = MagicMock()
+    fake_database.users.find_one = AsyncMock(return_value=None)
+    monkeypatch.setattr(db_module, "database", fake_database)
+    token = security.create_access_token(str(ObjectId()))
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        resp = await client.post(
+            "/api/v1/predict",
+            files={"file": ("x.jpg", io.BytesIO(b"\xff\xd8\xff" + b"0" * 32), "image/jpeg")},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+    assert resp.status_code == 401
+    assert resp.headers.get("www-authenticate") == "Bearer"
+
+
+@pytest.mark.asyncio
+async def test_optional_auth_db_down_returns_503(monkeypatch):
+    monkeypatch.setattr(db_module, "database", None)
+    token = security.create_access_token(str(ObjectId()))
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        resp = await client.post(
+            "/api/v1/predict",
+            files={"file": ("x.jpg", io.BytesIO(b"\xff\xd8\xff" + b"0" * 32), "image/jpeg")},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+    assert resp.status_code == 503
+
+
+@pytest.mark.asyncio
+async def test_unhandled_500_has_cors_and_security_headers():
+    async def boom():
+        raise RuntimeError("boom")
+
+    route = APIRoute("/api/v1/_boom_test", boom)
+    app.router.routes.append(route)
+    try:
+        transport = ASGITransport(app=app, raise_app_exceptions=False)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            resp = await client.get(route.path, headers={"Origin": ALLOWED_ORIGIN})
+    finally:
+        app.router.routes.remove(route)
+    assert resp.status_code == 500
+    assert resp.json() == {"detail": "Internal server error"}
+    assert resp.headers.get("access-control-allow-origin") == ALLOWED_ORIGIN
+    assert resp.headers.get("cache-control") == "no-store"
+    assert resp.headers.get("x-content-type-options") == "nosniff"
+    assert resp.headers.get("referrer-policy") == "strict-origin-when-cross-origin"

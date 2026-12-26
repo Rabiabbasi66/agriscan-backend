@@ -28,6 +28,10 @@ class Database:
             return True
 
         settings = get_settings()
+        # Bound every phase of a database call: server selection, TCP connect
+        # and an idle/stalled socket. Without socketTimeoutMS a stalled server
+        # could hold a request open indefinitely.
+        client = None
 
         try:
             client = AsyncIOMotorClient(
@@ -35,25 +39,29 @@ class Database:
                 maxPoolSize=50,
                 minPoolSize=5,
                 serverSelectionTimeoutMS=20000,
+                connectTimeoutMS=10_000,
+                socketTimeoutMS=30_000,
             )
             database = client[settings.mongodb_db_name]
 
             # Verify the connection before using it (DNS + auth + reachability).
             await client.admin.command("ping")
         except (PyMongoError, ValueError) as exc:
-            try:
-                client.close()
-            except Exception:
-                pass
+            if client is not None:
+                try:
+                    client.close()
+                except Exception:
+                    pass
             logger.error(
                 "MongoDB unavailable — starting without persistence: %s", exc
             )
             return False
         except Exception:
-            try:
-                client.close()
-            except Exception:
-                pass
+            if client is not None:
+                try:
+                    client.close()
+                except Exception:
+                    pass
             raise
 
         self.client = client
