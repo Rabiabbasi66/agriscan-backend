@@ -1,5 +1,6 @@
 # Pinned to the versions currently used and validated by the project's test suite.
-fastapi==0.115.5
+fastapi==0.168.4
+starlette==1.11.2
 uvicorn[standard]==0.32.1
 python-multipart==0.0.37
 pydantic==2.10.3
@@ -14,17 +15,22 @@ boto3==1.35.80
 celery[redis]==5.4.0
 redis==5.2.0
 kombu==5.4.2
-ultralytics==8.3.56
+ultralytics==8.4.254
 opencv-python-headless==4.10.0.84
 numpy==1.26.4
 Pillow==13.0.0
 httpx==0.28.1
 requests==2.34.2
+urllib3==2.8.1
+certifi==2026.11.20
+dnspython==2.9.2
+filelock==4.7.0
+setuptools==84.2.1
 reportlab==4.2.5
 psutil==6.1.0
 email-validator==2.3.0
 # torch / torchvision are installed FIRST in the Dockerfile from the official
 # CPU wheel index (https://download.pytorch.org/whl/cpu). The pins below match
 # that install so pip does not reinstall them (and never pulls CUDA deps).
-torch==2.5.1
-torchvision==0.20.1
+torch==2.16.0
+torchvision==0.29.1

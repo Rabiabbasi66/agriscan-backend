@@ -34,7 +34,8 @@ JWT auth, MongoDB persistence, per-IP rate limiting, hardened upload validation.
   returned per request; no fixed latency value is claimed in the UI.
 
 **Live:** `https://rabiabbasi66--agriscan-api-fastapi-app.us-east.modal.run`
-(hosted on Modal.com serverless — scales to zero when idle)
+(hosted on Modal.com serverless — scales to zero when idle). The live
+endpoint currently runs an older build; redeploy it to pick up the current code.
 
 ## Environment variables
 
@@ -46,7 +47,9 @@ JWT auth, MongoDB persistence, per-IP rate limiting, hardened upload validation.
 | `ENV` | prod | `production` disables `/docs`, `/redoc`, `/openapi.json` |
 | `ENABLE_DOMAIN_ROUTERS` | no | `false` (default) — fields/uploads/results/notifications off |
 | `TRUSTED_PROXY_HOPS` | no | `0` (default). Ignores `X-Forwarded-For` and uses the direct peer address. Raise only after confirming the proxy appends the real client IP to `X-Forwarded-For`; otherwise a client can spoof the header. |
-| `MODEL_SHA256` | no | Optional SHA-256 hex digest of `models/best.pt`; if set, startup refuses mismatched weights. Empty disables the check. |
+| `MODEL_SHA256` | no | SHA-256 hex digest of `models/best.pt`. Defaults to the digest of the bundled weights; a mismatch stops the model from loading. Set to an empty string to disable, or update after an approved retrain. |
+| `PLANT_GATE_SHA256` | no | SHA-256 hex digest of `yolov8n-cls.pt` (plant-domain gate). Defaults to the bundled file's digest. |
+| `DOMAIN_REFERENCE_SHA256` | no | SHA-256 hex digest of `models/domain_guard.npz`. Defaults to the bundled file's digest. |
 
 See `.env.example` for the full list.
 
@@ -75,7 +78,7 @@ docker build -t agriscan-api .
 docker run -p 7860:7860 --env-file .env agriscan-api
 ```
 
-`.dockerignore` excludes `.env*`, `docker-test.env`, the local dataset, uploads, test images and development files. Only the runtime model assets are copied into the image.
+The image exposes port 7860 and defines a `HEALTHCHECK` that probes `/health` (honouring `$PORT` if set). `.dockerignore` excludes `.env*`, `docker-test.env`, the local dataset, logs, training/evaluation scripts, uploads, test images and development files. Only the runtime model assets are copied into the image.
 
 ## Tests
 

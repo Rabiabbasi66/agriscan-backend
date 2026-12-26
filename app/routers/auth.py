@@ -3,6 +3,7 @@ import hmac
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from starlette.concurrency import run_in_threadpool
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from bson import ObjectId
 from pymongo.errors import DuplicateKeyError
@@ -159,7 +160,9 @@ async def register(
     # out-of-band (e.g. direct DB update by an administrator).
     user = {
         "email": data.email,
-        "hashed_password": hash_password(data.password),
+        # bcrypt is CPU-bound (rounds=12, ~250 ms). Run it off the event loop
+        # so other requests (health checks, scans) are not stalled.
+        "hashed_password": await run_in_threadpool(hash_password, data.password),
         "full_name": data.full_name,
         "role": "farmer",
         "is_active": True,
@@ -213,11 +216,12 @@ async def login(
     if not user:
         # Run a bcrypt verify against a dummy hash so unknown-email and
         # wrong-password logins take similar time (no user enumeration via
-        # response timing).
-        verify_password(data.password, _get_dummy_password_hash())
+        # response timing). Both steps run off the event loop.
+        dummy_hash = await run_in_threadpool(_get_dummy_password_hash)
+        await run_in_threadpool(verify_password, data.password, dummy_hash)
         raise HTTPException(401, "Invalid credentials")
 
-    if not verify_password(data.password, user["hashed_password"]):
+    if not await run_in_threadpool(verify_password, data.password, user["hashed_password"]):
         raise HTTPException(401, "Invalid credentials")
 
     if not user.get("is_active", True):
@@ -343,17 +347,10 @@ async def refresh(
     if not isinstance(new_jti, str) or not new_jti:
         raise HTTPException(401, "Invalid refresh token")
 
-    # Atomic consume of the presented token. If two requests race with the
-    # same token, only one update matches revoked_at=None; the loser is
-    # treated as a replay and kills the family.
-    updated = await db.refresh_tokens.find_one_and_update(
-        {"_id": jti, "revoked_at": None, "token_hash": stored_hash},
-        {"$set": {"revoked_at": now, "replaced_by": new_jti}},
-    )
-    if updated is None:
-        await _revoke_refresh_family(db, family_id, now)
-        raise HTTPException(401, "Invalid refresh token")
-
+    # Store the successor BEFORE consuming the presented token. If a
+    # concurrent request wins the consume race, its replay handler revokes
+    # the whole family — including this new token, which is already stored
+    # with the same family_id and revoked_at=None.
     await _store_refresh_token(
         db,
         new_refresh,
@@ -362,6 +359,17 @@ async def refresh(
         family_id=family_id,
         now=now,
     )
+
+    # Atomic consume of the presented token. If two requests race with the
+    # same token, only one update matches revoked_at=None; the loser is
+    # treated as a replay and kills the family (new token included).
+    updated = await db.refresh_tokens.find_one_and_update(
+        {"_id": jti, "revoked_at": None, "token_hash": stored_hash},
+        {"$set": {"revoked_at": now, "replaced_by": new_jti}},
+    )
+    if updated is None:
+        await _revoke_refresh_family(db, family_id, now)
+        raise HTTPException(401, "Invalid refresh token")
 
     access_token = create_access_token(
         subject=user_id,
@@ -477,10 +485,13 @@ async def change_password(
     db: AsyncIOMotorDatabase = Depends(get_db),
 ):
     db = require_database(db)
-    if not verify_password(body.old_password, current_user["hashed_password"]):
+    if not await run_in_threadpool(
+        verify_password, body.old_password, current_user["hashed_password"]
+    ):
         raise HTTPException(400, "Old password is incorrect")
 
     now = datetime.now(timezone.utc)
+    new_hash = await run_in_threadpool(hash_password, body.new_password)
     # Bump token_version atomically (missing field becomes 1 for existing
     # users) and revoke every refresh chain for this account. Old access
     # tokens then fail the version check in dependencies.py.
@@ -488,7 +499,7 @@ async def change_password(
         {"_id": current_user["_id"]},
         {
             "$set": {
-                "hashed_password": hash_password(body.new_password),
+                "hashed_password": new_hash,
                 "updated_at": now,
             },
             "$inc": {"token_version": 1},

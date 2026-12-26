@@ -16,8 +16,8 @@ image = (
     modal.Image.debian_slim(python_version="3.11")
     .apt_install("libgl1", "libglib2.0-0", "libgomp1", "gcc", "g++")
     .pip_install(
-        "torch==2.5.1+cpu",
-        "torchvision==0.20.1+cpu",
+        "torch==2.16.0+cpu",
+        "torchvision==0.29.1+cpu",
         index_url="https://download.pytorch.org/whl/cpu",
     )
     .add_local_file("requirements.txt", "/root/requirements.txt", copy=True)
@@ -46,6 +46,8 @@ def fastapi_app():
     # may have a read-only HOME, so point it at writable /tmp before app import.
     import os
     os.environ.setdefault("YOLO_CONFIG_DIR", "/tmp/Ultralytics")
+    # Safe checkpoint loading: torch.load(weights_only=True) allow-list.
+    os.environ.setdefault("ULTRALYTICS_SAFE_LOAD", "1")
     from app.main import app as fastapi
 
     return fastapi

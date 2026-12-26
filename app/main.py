@@ -7,6 +7,7 @@ from pathlib import Path
 from fastapi.staticfiles import StaticFiles
 import asyncio
 import json
+import re
 import time
 import logging
 
@@ -82,20 +83,6 @@ app = FastAPI(
 
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
-# Explicit origins only: a wildcard is incompatible with allow_credentials
-# (browsers reject "Access-Control-Allow-Origin: *" on credentialed requests).
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.allowed_origins,
-    # Optional regex for extra origins (CORS_ORIGIN_REGEX env). Empty/unset
-    # means no regex matching — explicit ALLOWED_ORIGINS only. A broad
-    # pattern here is dangerous because allow_credentials=True.
-    allow_origin_regex=settings.CORS_ORIGIN_REGEX or None,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
 # Resolve relative to backend/ so the mount works regardless of shell CWD,
 # and skip it entirely if the directory is absent (e.g. fresh checkout).
 def _mount_dev_static(application: FastAPI, *, is_production: bool, directory: Path) -> bool:
@@ -123,65 +110,106 @@ class _BodyTooLarge(Exception):
 
 
 class UploadBodyLimitMiddleware:
-    """Reject an oversized /predict request before multipart parsing.
+    """Reject oversized request bodies before framework parsing.
 
-    The endpoint still checks the file size, but Starlette parses and spools
-    multipart bodies before the handler runs. This ASGI layer caps the whole
-    request body first, including chunked bodies with no Content-Length.
+    The /predict endpoint still checks the file size, but Starlette parses and
+    spools multipart bodies before the handler runs. This ASGI layer caps the
+    whole request body first, including chunked bodies with no Content-Length.
+    Other API requests (auth, profile, …) get a smaller JSON/form limit.
     """
 
-    def __init__(self, app, max_body_size: int, path: str = "/api/v1/predict"):
+    def __init__(
+        self,
+        app,
+        max_body_size: int,
+        path: str = "/api/v1/predict",
+        json_max_body_size: int = 1_048_576,
+        api_prefix: str = "/api/",
+    ):
         self.app = app
         self.max_body_size = max_body_size
+        self.json_max_body_size = json_max_body_size
         self.path = path
+        self.api_prefix = api_prefix
 
-    async def _reject(self, send) -> None:
-        body = json.dumps({"detail": "Image too large"}).encode("utf-8")
+    def _limit_for(self, method: str, path: str):
+        """Return (limit_bytes, detail) or None when the body is not capped."""
+        if method == "POST" and path == self.path:
+            return self.max_body_size, "Image too large"
+        if method in {"POST", "PUT", "PATCH"} and path.startswith(self.api_prefix):
+            return self.json_max_body_size, "Request body too large"
+        return None
+
+    async def _reject(self, send, detail: str) -> None:
+        body = json.dumps({"detail": detail}).encode("utf-8")
         await send({
             "type": "http.response.start",
             "status": 413,
             "headers": [
                 (b"content-type", b"application/json"),
                 (b"content-length", str(len(body)).encode("ascii")),
+                (b"cache-control", b"no-store"),
+                (b"x-content-type-options", b"nosniff"),
+                (b"referrer-policy", b"strict-origin-when-cross-origin"),
                 (b"connection", b"close"),
             ],
         })
         await send({"type": "http.response.body", "body": body})
 
     async def __call__(self, scope, receive, send) -> None:
-        if (
-            scope.get("type") != "http"
-            or scope.get("method") != "POST"
-            or scope.get("path") != self.path
-        ):
+        if scope.get("type") != "http":
             await self.app(scope, receive, send)
             return
+
+        method = (scope.get("method") or "GET").upper()
+        limit = self._limit_for(method, scope.get("path") or "")
+        if limit is None:
+            await self.app(scope, receive, send)
+            return
+        max_body_size, detail = limit
 
         headers = dict(scope.get("headers") or [])
         content_length = headers.get(b"content-length")
         if content_length is not None:
             try:
-                if int(content_length) > self.max_body_size:
-                    await self._reject(send)
+                if int(content_length) > max_body_size:
+                    await self._reject(send, detail)
                     return
             except ValueError:
                 # Let the HTTP layer reject an invalid Content-Length.
                 pass
 
         received = 0
+        exceeded = False
         response_started = False
+        replaced = False
 
         async def limited_receive():
-            nonlocal received
+            nonlocal received, exceeded
             message = await receive()
             if message.get("type") == "http.request":
                 received += len(message.get("body", b""))
-                if received > self.max_body_size:
+                if received > max_body_size:
+                    exceeded = True
                     raise _BodyTooLarge
             return message
 
         async def tracking_send(message):
-            nonlocal response_started
+            nonlocal response_started, replaced
+            if replaced:
+                # Drop the inner app's body after our 413 was sent.
+                return
+            if (
+                exceeded
+                and not response_started
+                and message.get("type") == "http.response.start"
+            ):
+                # FastAPI turns an aborted body into a generic 400 parse
+                # error. Replace that response with the real 413.
+                replaced = True
+                response_started = True
+                await self._reject(send, detail)
+                return
             if message.get("type") == "http.response.start":
                 response_started = True
             await send(message)
@@ -191,7 +219,8 @@ class UploadBodyLimitMiddleware:
         except _BodyTooLarge:
             if response_started:
                 raise
-            await self._reject(send)
+            if not replaced:
+                await self._reject(send, detail)
 
 
 @app.middleware("http")
@@ -209,20 +238,64 @@ async def add_process_time_header(request: Request, call_next):
     return response
 
 
-# Add last so this guard is the outermost middleware and sees the request body
-# before Starlette's multipart parser spools it.
+# Body guard sits inside CORS so its 413 responses still get CORS headers.
 app.add_middleware(
     UploadBodyLimitMiddleware,
     max_body_size=settings.MAX_UPLOAD_SIZE + 64 * 1024,
+    json_max_body_size=settings.MAX_JSON_BODY_SIZE,
 )
+
+# Explicit origins only: a wildcard is incompatible with allow_credentials
+# (browsers reject "Access-Control-Allow-Origin: *" on credentialed requests).
+# Added last so CORS is the outermost middleware and also covers 413 responses.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.allowed_origins,
+    # Optional regex for extra origins (CORS_ORIGIN_REGEX env). Empty/unset
+    # means no regex matching — explicit ALLOWED_ORIGINS only. A broad
+    # pattern here is dangerous because allow_credentials=True.
+    allow_origin_regex=settings.CORS_ORIGIN_REGEX or None,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+def _cors_headers_for(request: Request) -> dict:
+    """CORS headers for responses sent outside CORSMiddleware (500 handler)."""
+    origin = request.headers.get("origin")
+    if not origin:
+        return {}
+    allowed = origin in settings.allowed_origins
+    if not allowed and settings.CORS_ORIGIN_REGEX:
+        try:
+            allowed = re.fullmatch(settings.CORS_ORIGIN_REGEX, origin) is not None
+        except re.error:
+            allowed = False
+    if not allowed:
+        return {}
+    return {
+        "Access-Control-Allow-Origin": origin,
+        "Access-Control-Allow-Credentials": "true",
+        "Vary": "Origin",
+    }
 
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     logger.exception("Unhandled error on %s %s", request.method, request.url.path)
+    # ServerErrorMiddleware runs outside user middleware, so this response
+    # needs the security and CORS headers itself.
+    headers = {
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+        **_cors_headers_for(request),
+    }
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={"detail": "Internal server error"},
+        headers=headers,
     )
 
 

@@ -24,7 +24,17 @@ logs/
 uploads/
 test_images/
 *.cache
+*.log
 structure.txt
+
+# Training/evaluation scripts and reference-build tools are not used at runtime
+train_model.py
+download_dataset.py
+download_kaggle.py
+eval_confusion_matrix.py
+organize_dataset_fixed.py
+check_results.py
+tools/
 
 # Tests and dev tooling are not needed in the production image
 tests/

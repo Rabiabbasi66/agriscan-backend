@@ -121,8 +121,19 @@ async def get_optional_current_user(
         # anonymous scan — the client believes it is authenticated.
         raise _unauthorized("Invalid or expired token")
 
+    if db.database is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database unavailable",
+        )
+
     user = await _find_active_user(payload)
-    if user is not None and not _token_version_matches(payload, user):
+    if not user:
+        # Deleted or deactivated account: never fall back to anonymous.
+        logger.info("Optional auth rejected: user not found or inactive")
+        raise _unauthorized("User not found")
+
+    if not _token_version_matches(payload, user):
         # Revoked by a password change: do not fall back to an anonymous scan.
         raise _unauthorized("Invalid or expired token")
 

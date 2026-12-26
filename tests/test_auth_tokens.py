@@ -188,6 +188,38 @@ async def test_refresh_rotates_and_replay_revokes_the_family(fake_db):
 
 
 @pytest.mark.asyncio
+async def test_refresh_stores_new_token_before_consuming_old(fake_db):
+    """The successor must exist in the family before the old token is
+    consumed, so a losing concurrent request's family revoke also kills it."""
+    seed_user(fake_db)
+    events = []
+    original_insert = fake_db.refresh_tokens.insert_one
+    original_consume = fake_db.refresh_tokens.find_one_and_update
+
+    async def insert_one(doc):
+        events.append("insert")
+        return await original_insert(doc)
+
+    async def consume(query, update):
+        events.append("consume")
+        return await original_consume(query, update)
+
+    fake_db.refresh_tokens.insert_one = insert_one
+    fake_db.refresh_tokens.find_one_and_update = consume
+
+    async with client() as http:
+        tokens = (await login(http)).json()
+        events.clear()
+        rotated = await http.post(
+            f"{BASE}/refresh-token", json={"refresh_token": tokens["refresh_token"]}
+        )
+    assert rotated.status_code == 200
+    assert events == ["insert", "consume"]
+    new_jti = security.decode_refresh_token(rotated.json()["refresh_token"])["jti"]
+    assert fake_db.refresh_tokens.docs[new_jti]["revoked_at"] is None
+
+
+@pytest.mark.asyncio
 async def test_refresh_rejects_tampered_expired_and_legacy_tokens(fake_db):
     seed_user(fake_db)
     async with client() as http:

@@ -47,7 +47,7 @@ jobs:
       # index for torch's dependencies. Generous timeout/retries because the
       # pytorch CDN occasionally stalls on GitHub runners.
       - name: Install dependencies
-        run: pip install --timeout 100 --retries 5 -r requirements.txt -r requirements-dev.txt "torch==2.5.1+cpu" "torchvision==0.20.1+cpu" --extra-index-url https://download.pytorch.org/whl/cpu
+        run: pip install --timeout 100 --retries 5 -r requirements.txt -r requirements-dev.txt "torch==2.16.0+cpu" "torchvision==0.29.1+cpu" --extra-index-url https://download.pytorch.org/whl/cpu
 
       - name: Run tests
         run: python -m pytest tests/ -q

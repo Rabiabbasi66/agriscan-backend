@@ -35,14 +35,20 @@ class UserRegister(BaseModel):
     @field_validator("phone")
     @classmethod
     def valid_phone(cls, v: Optional[str]) -> Optional[str]:
-        if v and not re.match(r"^\+?[1-9]\d{7,14}$", v):
+        if v is None:
+            return None
+        v = v.strip()
+        if not v:
+            return None
+        if not re.match(r"^\+?[1-9]\d{7,14}$", v):
             raise ValueError("Invalid phone number format. Use format: +1234567890")
         return v
 
 
 class UserLogin(BaseModel):
     email: EmailStr
-    password: str
+    # Bounded so an oversized password cannot reach bcrypt hashing.
+    password: str = Field(..., min_length=1, max_length=128)
 
 
 class TokenResponse(BaseModel):
@@ -53,7 +59,9 @@ class TokenResponse(BaseModel):
 
 
 class RefreshTokenRequest(BaseModel):
-    refresh_token: str
+    # A signed refresh token is a few hundred characters; cap the input so an
+    # unbounded string never reaches token decoding.
+    refresh_token: str = Field(..., min_length=1, max_length=4096)
 
 
 class UserOut(BaseModel):
@@ -71,12 +79,27 @@ class UserOut(BaseModel):
 
 class UserUpdate(BaseModel):
     full_name: Optional[str] = Field(None, min_length=2, max_length=100)
-    phone: Optional[str] = None
-    fcm_token: Optional[str] = None
+    phone: Optional[str] = Field(None, max_length=20)
+    fcm_token: Optional[str] = Field(None, max_length=4096)
+
+    @field_validator("phone")
+    @classmethod
+    def valid_phone(cls, v: Optional[str]) -> Optional[str]:
+        # Same rule as registration: PATCH /me must not accept a phone value
+        # that registration would reject. Empty input means "no phone" so it
+        # can never collide on the unique sparse phone index.
+        if v is None:
+            return None
+        v = v.strip()
+        if not v:
+            return None
+        if not re.match(r"^\+?[1-9]\d{7,14}$", v):
+            raise ValueError("Invalid phone number format. Use format: +1234567890")
+        return v
 
 
 class ChangePassword(BaseModel):
-    old_password: str
+    old_password: str = Field(..., min_length=1, max_length=128)
     new_password: str = Field(..., min_length=8, max_length=72)
     
     @field_validator("new_password")

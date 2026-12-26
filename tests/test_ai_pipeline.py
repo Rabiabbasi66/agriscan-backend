@@ -109,3 +109,46 @@ def test_blur_variance_rejects_flat_image_and_accepts_textured_image():
     rng = np.random.default_rng(7)
     noisy = Image.fromarray(rng.integers(0, 255, (128, 128, 3), dtype=np.uint8))
     assert DomainGuard.blur_variance(noisy) > 100.0
+
+
+def test_feature_capture_hook_survives_model_deepcopy():
+    """Regression: Ultralytics deep-copies the model on predict(). A bound
+    method hook pulled in the predictor's threading lock and raised
+    TypeError: cannot pickle '_thread.lock' object on every real call."""
+    import copy
+
+    import torch
+
+    from app.services.disease_predictor import _feature_capture_hook
+
+    buffer = {"features": None}
+    model = torch.nn.Sequential(torch.nn.Linear(4, 2))
+    model[0].register_forward_pre_hook(_feature_capture_hook(buffer))
+
+    cloned = copy.deepcopy(model)
+    cloned(torch.ones(3, 4))
+
+    assert buffer["features"] is not None
+    assert tuple(buffer["features"].shape) == (3, 4)
+
+
+def test_default_model_checksums_match_bundled_artifacts(monkeypatch):
+    """The default digests must verify the committed weights and reference
+    files; a changed artifact or stale default fails this test."""
+    from app.config import Settings
+    from app.services.disease_predictor import BACKEND_DIR
+    from app.services.domain_guard import verify_artifact_checksum
+
+    for key in ("MODEL_SHA256", "PLANT_GATE_SHA256", "DOMAIN_REFERENCE_SHA256"):
+        monkeypatch.delenv(key, raising=False)
+    settings = Settings(_env_file=None)
+
+    assert len(settings.MODEL_SHA256) == 64
+    assert len(settings.PLANT_GATE_SHA256) == 64
+    assert len(settings.DOMAIN_REFERENCE_SHA256) == 64
+    verify_model_checksum(BACKEND_DIR / "models" / "best.pt", settings.MODEL_SHA256)
+    verify_artifact_checksum(BACKEND_DIR / "yolov8n-cls.pt", settings.PLANT_GATE_SHA256)
+    verify_artifact_checksum(
+        BACKEND_DIR / "models" / "domain_guard.npz",
+        settings.DOMAIN_REFERENCE_SHA256,
+    )
