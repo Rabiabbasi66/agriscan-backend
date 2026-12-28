@@ -5,6 +5,7 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.schemas.field import FieldCreate, FieldUpdate, FieldOut, FieldListItem
 from app.schemas.common import GeoPolygon
+from app.utils.validation import validate_object_id
 import logging
 
 logger = logging.getLogger(__name__)
@@ -40,10 +41,41 @@ async def _get_last_health(field_id: str, db: AsyncIOMotorDatabase) -> float | N
     return result["health_score"] if result else None
 
 
-async def create_field(data: FieldCreate, db: AsyncIOMotorDatabase) -> FieldOut:
-    farm = await db.farms.find_one({"_id": ObjectId(data.farm_id)})
+async def _require_owned_farm(
+    farm_id: str, owner_id: str, db: AsyncIOMotorDatabase
+) -> dict:
+    validate_object_id(farm_id, "farm id")
+    farm = await db.farms.find_one({"_id": ObjectId(farm_id), "owner_id": owner_id})
     if not farm:
         raise HTTPException(status_code=404, detail="Farm not found")
+    return farm
+
+
+async def get_owned_field_doc(
+    field_id: str, owner_id: str, db: AsyncIOMotorDatabase
+) -> dict:
+    """Return a live field only when its farm belongs to owner_id."""
+    validate_object_id(field_id, "field id")
+    doc = await db.fields.find_one(
+        {"_id": ObjectId(field_id), "deleted": {"$ne": True}}
+    )
+    if not doc:
+        raise HTTPException(status_code=404, detail="Field not found")
+
+    farm_id = doc.get("farm_id")
+    if not isinstance(farm_id, str) or not ObjectId.is_valid(farm_id):
+        raise HTTPException(status_code=404, detail="Field not found")
+
+    farm = await db.farms.find_one({"_id": ObjectId(farm_id), "owner_id": owner_id})
+    if not farm:
+        raise HTTPException(status_code=404, detail="Field not found")
+    return doc
+
+
+async def create_field(
+    data: FieldCreate, owner_id: str, db: AsyncIOMotorDatabase
+) -> FieldOut:
+    await _require_owned_farm(data.farm_id, owner_id, db)
     now = datetime.now(timezone.utc)
     doc = {
         "farm_id": data.farm_id,
@@ -61,8 +93,13 @@ async def create_field(data: FieldCreate, db: AsyncIOMotorDatabase) -> FieldOut:
     return _doc_to_out(doc)
 
 
-async def list_fields(farm_id: str, db: AsyncIOMotorDatabase):
-    docs = await db.fields.find({"farm_id": farm_id, "deleted": {"$ne": True}}).sort("created_at", -1).to_list(100)
+async def list_fields(
+    farm_id: str, owner_id: str, db: AsyncIOMotorDatabase
+) -> list[FieldListItem]:
+    await _require_owned_farm(farm_id, owner_id, db)
+    docs = await db.fields.find(
+        {"farm_id": farm_id, "deleted": {"$ne": True}}
+    ).sort("created_at", -1).to_list(100)
     out = []
     for doc in docs:
         hs = await _get_last_health(str(doc["_id"]), db)
@@ -78,26 +115,36 @@ async def list_fields(farm_id: str, db: AsyncIOMotorDatabase):
     return out
 
 
-async def get_field(field_id: str, db: AsyncIOMotorDatabase) -> FieldOut:
-    doc = await db.fields.find_one({"_id": ObjectId(field_id), "deleted": {"$ne": True}})
-    if not doc:
-        raise HTTPException(status_code=404, detail="Field not found")
+async def get_field(
+    field_id: str, owner_id: str, db: AsyncIOMotorDatabase
+) -> FieldOut:
+    doc = await get_owned_field_doc(field_id, owner_id, db)
     hs = await _get_last_health(field_id, db)
     return _doc_to_out(doc, hs)
 
 
-async def update_field(field_id: str, data: FieldUpdate, db: AsyncIOMotorDatabase) -> FieldOut:
+async def update_field(
+    field_id: str, data: FieldUpdate, owner_id: str, db: AsyncIOMotorDatabase
+) -> FieldOut:
+    doc = await get_owned_field_doc(field_id, owner_id, db)
     update: dict = {k: v for k, v in data.model_dump().items() if v is not None}
     if "boundary_coordinates" in update:
         update["boundary"] = _build_polygon(update.pop("boundary_coordinates"))
     update["updated_at"] = datetime.now(timezone.utc)
-    result = await db.fields.update_one({"_id": ObjectId(field_id)}, {"$set": update})
+    result = await db.fields.update_one(
+        {"_id": doc["_id"], "deleted": {"$ne": True}}, {"$set": update}
+    )
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Field not found")
-    return await get_field(field_id, db)
+    return await get_field(field_id, owner_id, db)
 
 
-async def delete_field(field_id: str, db: AsyncIOMotorDatabase) -> None:
-    result = await db.fields.update_one({"_id": ObjectId(field_id)}, {"$set": {"deleted": True}})
+async def delete_field(
+    field_id: str, owner_id: str, db: AsyncIOMotorDatabase
+) -> None:
+    doc = await get_owned_field_doc(field_id, owner_id, db)
+    result = await db.fields.update_one(
+        {"_id": doc["_id"], "deleted": {"$ne": True}}, {"$set": {"deleted": True}}
+    )
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Field not found")

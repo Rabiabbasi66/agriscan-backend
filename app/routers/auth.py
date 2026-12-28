@@ -28,6 +28,7 @@ from app.schemas.user import (
 )
 from app.schemas.common import DataResponse
 from app.utils.ratelimit import rate_limit
+from app.utils.audit import log_audit
 
 router = APIRouter(
     prefix="/auth",
@@ -153,6 +154,7 @@ async def register(
     existing = await db.users.find_one({"email": data.email})
 
     if existing:
+        log_audit("register", outcome="failure", reason="email_exists", email=data.email)
         raise HTTPException(409, "Email already registered")
 
     # Role is never taken from the request body: public registration always
@@ -179,8 +181,12 @@ async def register(
         result = await db.users.insert_one(user)
     except DuplicateKeyError:
         # Unique index on email fired (race with a concurrent register).
+        log_audit("register", outcome="failure", reason="email_exists", email=data.email)
         raise HTTPException(409, "Email already registered")
     user["_id"] = result.inserted_id
+    log_audit(
+        "register", outcome="success", user_id=str(user["_id"]), email=user["email"]
+    )
 
     return DataResponse(
         message="Registration successful",
@@ -219,12 +225,21 @@ async def login(
         # response timing). Both steps run off the event loop.
         dummy_hash = await run_in_threadpool(_get_dummy_password_hash)
         await run_in_threadpool(verify_password, data.password, dummy_hash)
+        log_audit("login", outcome="failure", reason="unknown_email", email=data.email)
         raise HTTPException(401, "Invalid credentials")
 
     if not await run_in_threadpool(verify_password, data.password, user["hashed_password"]):
+        log_audit("login", outcome="failure", reason="invalid_password", email=data.email)
         raise HTTPException(401, "Invalid credentials")
 
     if not user.get("is_active", True):
+        log_audit(
+            "login",
+            outcome="failure",
+            reason="inactive_account",
+            user_id=str(user["_id"]),
+            email=data.email,
+        )
         raise HTTPException(401, "Account is inactive")
 
     user_id = str(user["_id"])
@@ -241,6 +256,7 @@ async def login(
 
     refresh_token = create_refresh_token(subject=user_id, token_version=tv)
     await _store_refresh_token(db, refresh_token, user_id=user_id, token_version=tv)
+    log_audit("login", outcome="success", user_id=user_id, email=user["email"])
 
     return TokenResponse(
         access_token=access_token,
@@ -318,6 +334,12 @@ async def refresh(
     # work again. Revoke the whole chain so a stolen token cannot keep a
     # session alive after the legitimate client rotates it.
     if token_doc.get("revoked_at") is not None:
+        log_audit(
+            "refresh_replay",
+            outcome="blocked",
+            user_id=user_id,
+            reason="revoked_token_reused",
+        )
         await _revoke_refresh_family(db, family_id, now)
         raise HTTPException(401, "Invalid refresh token")
 
@@ -368,6 +390,12 @@ async def refresh(
         {"$set": {"revoked_at": now, "replaced_by": new_jti}},
     )
     if updated is None:
+        log_audit(
+            "refresh_replay",
+            outcome="blocked",
+            user_id=user_id,
+            reason="concurrent_reuse",
+        )
         await _revoke_refresh_family(db, family_id, now)
         raise HTTPException(401, "Invalid refresh token")
 
@@ -409,6 +437,7 @@ async def logout(
     """
     db = require_database(db)
     payload = decode_refresh_token(body.refresh_token)
+    logged_user_id = None
     if payload is not None:
         jti = payload.get("jti")
         if isinstance(jti, str) and jti:
@@ -420,7 +449,14 @@ async def logout(
                 and hmac.compare_digest(stored_hash, _hash_token(body.refresh_token))
             ):
                 await _revoke_refresh_family(db, token_doc.get("family_id") or jti)
+                logged_user_id = token_doc.get("user_id") or payload.get("sub")
 
+    log_audit(
+        "logout",
+        outcome="success",
+        user_id=logged_user_id,
+        revoked=logged_user_id is not None,
+    )
     return {
         "success": True,
         "message": "Logged out",
@@ -488,6 +524,12 @@ async def change_password(
     if not await run_in_threadpool(
         verify_password, body.old_password, current_user["hashed_password"]
     ):
+        log_audit(
+            "password_change",
+            outcome="failure",
+            reason="invalid_old_password",
+            user_id=str(current_user["_id"]),
+        )
         raise HTTPException(400, "Old password is incorrect")
 
     now = datetime.now(timezone.utc)
@@ -506,6 +548,11 @@ async def change_password(
         },
     )
     await _revoke_all_user_tokens(db, str(current_user["_id"]), now)
+    log_audit(
+        "password_change",
+        outcome="success",
+        user_id=str(current_user["_id"]),
+    )
 
     return {
         "success": True,

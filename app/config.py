@@ -32,8 +32,8 @@ class Settings(BaseSettings):
     CLASSIFIER_API_KEY: str = ""
 
     # Domain routers (fields, uploads, results, notifications) are not used by
-    # the current frontend and their owner-scoping is incomplete (IDOR risk).
-    # They stay in the codebase but are NOT mounted unless explicitly enabled.
+    # the current frontend. They are owner-scoped, but remain disabled by
+    # default and are NOT mounted unless explicitly enabled.
     ENABLE_DOMAIN_ROUTERS: bool = False
 
     # Comma-separated string (ALLOWED_ORIGINS=a,b,c). Parsed lazily by the
@@ -134,7 +134,8 @@ class Settings(BaseSettings):
     S3_BUCKET_NAME: str = "agriscan-uploads"
     S3_ENDPOINT_URL: str = ""
 
-    # Redis / Celery
+    # Redis / Celery. Docker Compose overrides these with the password-protected
+    # redis service URL; local .env values should match the local Redis password.
     REDIS_URL: str = "redis://localhost:6379/0"
     CELERY_BROKER_URL: str = "redis://localhost:6379/0"
     CELERY_RESULT_BACKEND: str = "redis://localhost:6379/1"

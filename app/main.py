@@ -1,4 +1,5 @@
 from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
@@ -14,12 +15,17 @@ import logging
 from app.config import settings
 from app.database import db
 from app.utils.logger import setup_logging
+from app.utils.security_headers import (
+    SECURITY_HEADERS,
+    security_headers_for_path as headers_for_path,
+)
 from app.routers import auth, farms, health
 from app.routers import predict
 from app.routers import predictions
 
-# Domain routers with incomplete owner scoping — mounted only when
-# ENABLE_DOMAIN_ROUTERS=true. Import lazily so disabling truly removes them.
+# Domain routers are owner-scoped but remain opt-in via
+# ENABLE_DOMAIN_ROUTERS=true (default false). Import lazily so disabling
+# truly removes them.
 if settings.ENABLE_DOMAIN_ROUTERS:
     from app.routers import fields, uploads, results, notifications
     _domain_routers = [
@@ -142,17 +148,20 @@ class UploadBodyLimitMiddleware:
 
     async def _reject(self, send, detail: str) -> None:
         body = json.dumps({"detail": detail}).encode("utf-8")
+        headers = [
+            (b"content-type", b"application/json"),
+            (b"content-length", str(len(body)).encode("ascii")),
+            (b"cache-control", b"no-store"),
+            (b"connection", b"close"),
+        ]
+        headers.extend(
+            (name.lower().encode("ascii"), value.encode("ascii"))
+            for name, value in SECURITY_HEADERS.items()
+        )
         await send({
             "type": "http.response.start",
             "status": 413,
-            "headers": [
-                (b"content-type", b"application/json"),
-                (b"content-length", str(len(body)).encode("ascii")),
-                (b"cache-control", b"no-store"),
-                (b"x-content-type-options", b"nosniff"),
-                (b"referrer-policy", b"strict-origin-when-cross-origin"),
-                (b"connection", b"close"),
-            ],
+            "headers": headers,
         })
         await send({"type": "http.response.body", "body": body})
 
@@ -233,9 +242,37 @@ async def add_process_time_header(request: Request, call_next):
     # forbid browser/proxy caching. Static mounts keep their own defaults.
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
-    response.headers.setdefault("X-Content-Type-Options", "nosniff")
-    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     return response
+
+
+class SecurityHeadersMiddleware:
+    """Add security headers to every HTTP response, including 404/413/422."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+
+        headers = headers_for_path(scope.get("path") or "")
+        encoded = [
+            (name.lower().encode("ascii"), value.encode("ascii"))
+            for name, value in headers.items()
+        ]
+
+        async def send_with_headers(message):
+            if message.get("type") == "http.response.start":
+                existing = list(message.get("headers") or [])
+                present = {name.lower() for name, _ in existing}
+                for name, value in encoded:
+                    if name not in present:
+                        existing.append((name, value))
+                message = {**message, "headers": existing}
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
 
 
 # Body guard sits inside CORS so its 413 responses still get CORS headers.
@@ -259,6 +296,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# Added last so it is the outermost user middleware and covers 413/404/422.
+app.add_middleware(SecurityHeadersMiddleware)
 
 
 def _cors_headers_for(request: Request) -> dict:
@@ -288,14 +327,29 @@ async def global_exception_handler(request: Request, exc: Exception):
     # needs the security and CORS headers itself.
     headers = {
         "Cache-Control": "no-store",
-        "X-Content-Type-Options": "nosniff",
-        "Referrer-Policy": "strict-origin-when-cross-origin",
+        **headers_for_path(request.url.path),
         **_cors_headers_for(request),
     }
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={"detail": "Internal server error"},
         headers=headers,
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    """Return validation errors without echoing submitted values."""
+    errors = []
+    for error in exc.errors():
+        errors.append({
+            "type": error.get("type", "value_error"),
+            "loc": list(error.get("loc", ())),
+            "msg": error.get("msg", "Invalid value"),
+        })
+    return JSONResponse(
+        status_code=422,
+        content={"detail": errors},
     )
 
 
