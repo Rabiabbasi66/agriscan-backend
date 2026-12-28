@@ -35,7 +35,7 @@ JWT auth, MongoDB persistence, per-IP rate limiting, hardened upload validation.
 
 **Live:** `https://rabiabbasi66--agriscan-api-fastapi-app.us-east.modal.run`
 (hosted on Modal.com serverless — scales to zero when idle). The live
-endpoint currently runs an older build; redeploy it to pick up the current code.
+endpoint runs the current code on `main` (security audit fixes, `d5337919`).
 
 ## Environment variables
 
