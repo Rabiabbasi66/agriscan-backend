@@ -5,7 +5,9 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from typing import List
 
 from app.schemas.upload import UploadOut, FileInfo
-from app.utils.storage import upload_file_to_s3
+from app.services.field_service import get_owned_field_doc
+from app.utils.storage import sanitize_filename, upload_file_to_s3
+from app.utils.validation import validate_object_id
 import logging
 
 logger = logging.getLogger(__name__)
@@ -17,6 +19,19 @@ ALLOWED_MIME = {
 MAX_FILE_SIZE = 100 * 1024 * 1024  # 100 MB
 
 
+async def get_owned_upload_doc(
+    upload_id: str, owner_id: str, db: AsyncIOMotorDatabase
+) -> dict:
+    """Return an upload only when it belongs to owner_id."""
+    validate_object_id(upload_id, "upload id")
+    doc = await db.uploads.find_one(
+        {"_id": ObjectId(upload_id), "uploaded_by": owner_id}
+    )
+    if not doc:
+        raise HTTPException(status_code=404, detail="Upload not found")
+    return doc
+
+
 async def create_upload(
     files: List[UploadFile],
     field_id: str,
@@ -25,21 +40,21 @@ async def create_upload(
     user_id: str,
     db: AsyncIOMotorDatabase,
 ) -> UploadOut:
-    field = await db.fields.find_one({"_id": ObjectId(field_id)})
-    if not field:
-        raise HTTPException(status_code=404, detail="Field not found")
+    # Creates into another user's field must fail even if the field id exists.
+    await get_owned_field_doc(field_id, user_id, db)
 
     file_docs = []
     for f in files:
         if f.content_type not in ALLOWED_MIME:
             raise HTTPException(status_code=415, detail=f"File type {f.content_type} not allowed")
         content = await f.read()
+        safe_name = sanitize_filename(f.filename or "upload")
         if len(content) > MAX_FILE_SIZE:
-            raise HTTPException(status_code=413, detail=f"File {f.filename} exceeds 100 MB limit")
+            raise HTTPException(status_code=413, detail=f"File {safe_name} exceeds 100 MB limit")
         folder = "uploads/images" if f.content_type.startswith("image") else "uploads/videos"
-        s3_url = upload_file_to_s3(content, f.filename or "upload", folder=folder)
+        s3_url = upload_file_to_s3(content, safe_name, folder=folder)
         file_docs.append({
-            "original_name": f.filename or "upload",
+            "original_name": safe_name,
             "s3_url": s3_url,
             "file_type": "image" if f.content_type.startswith("image") else "video",
             "size_bytes": len(content),
@@ -124,17 +139,10 @@ async def create_upload(
 
 async def get_upload(
     upload_id: str,
+    owner_id: str,
     db: AsyncIOMotorDatabase
 ) -> UploadOut:
-    doc = await db.uploads.find_one(
-        {"_id": ObjectId(upload_id)}
-    )
-
-    if not doc:
-        raise HTTPException(
-            status_code=404,
-            detail="Upload not found"
-        )
+    doc = await get_owned_upload_doc(upload_id, owner_id, db)
 
     return UploadOut(
         id=str(doc["_id"]),

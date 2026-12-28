@@ -49,6 +49,11 @@ jobs:
       - name: Install dependencies
         run: pip install --timeout 100 --retries 5 -r requirements.txt -r requirements-dev.txt "torch==2.16.0+cpu" "torchvision==0.29.1+cpu" --extra-index-url https://download.pytorch.org/whl/cpu
 
+      - name: Audit Python dependencies
+        run: |
+          # Remove --ignore-vuln GHSA-rr9w-vmjp-9cg9 once Pillow 13.1.0 is installed.
+          pip-audit --disable-pip --no-deps -r requirements.txt --ignore-vuln GHSA-rr9w-vmjp-9cg9
+
       - name: Run tests
         run: python -m pytest tests/ -q
         env:

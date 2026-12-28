@@ -1,7 +1,5 @@
-# SECURITY: this router is DORMANT — it is only mounted when
-# ENABLE_DOMAIN_ROUTERS=true (default: False). Its endpoints do NOT verify
-# resource ownership, so enabling it before owner-scoping is added would
-# expose other users' data (IDOR). Do not enable in production.
+# Domain router — mounted only when ENABLE_DOMAIN_ROUTERS=true.
+# Every endpoint checks that the target farm/field belongs to the caller.
 from fastapi import APIRouter, Depends
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
@@ -25,7 +23,7 @@ async def create(
     current_user=Depends(get_current_active_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ):
-    field = await create_field(body, db)
+    field = await create_field(body, str(current_user["_id"]), db)
     return DataResponse(data=field, message="Field created")
 
 
@@ -35,7 +33,7 @@ async def list_by_farm(
     current_user=Depends(get_current_active_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ):
-    fields = await list_fields(farm_id, db)
+    fields = await list_fields(farm_id, str(current_user["_id"]), db)
     return DataResponse(data=fields)
 
 
@@ -45,7 +43,7 @@ async def get_one(
     current_user=Depends(get_current_active_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ):
-    field = await get_field(field_id, db)
+    field = await get_field(field_id, str(current_user["_id"]), db)
     return DataResponse(data=field)
 
 
@@ -56,7 +54,7 @@ async def update(
     current_user=Depends(get_current_active_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ):
-    field = await update_field(field_id, body, db)
+    field = await update_field(field_id, body, str(current_user["_id"]), db)
     return DataResponse(data=field, message="Field updated")
 
 
@@ -66,4 +64,4 @@ async def delete(
     current_user=Depends(get_current_active_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ):
-    await delete_field(field_id, db)
+    await delete_field(field_id, str(current_user["_id"]), db)

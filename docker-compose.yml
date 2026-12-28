@@ -13,12 +13,21 @@ services:
       - "8000:8000"
     env_file: .env
     environment:
-      - PORT=8000
+      PORT: "8000"
+      REDIS_URL: "redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}@redis:6379/0"
+      CELERY_BROKER_URL: "redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}@redis:6379/0"
+      CELERY_RESULT_BACKEND: "redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}@redis:6379/1"
+      S3_ENDPOINT_URL: "http://minio:9000"
+      AWS_ACCESS_KEY_ID: "${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in .env}"
+      AWS_SECRET_ACCESS_KEY: "${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env}"
+      S3_BUCKET_NAME: "${S3_BUCKET_NAME:-agriscan-uploads}"
     volumes:
       - ./models:/app/models:ro      # mount trained YOLO model
       - ./logs:/app/logs
     depends_on:
       redis:
+        condition: service_healthy
+      minio:
         condition: service_healthy
     networks:
       - agriscan_net
@@ -42,11 +51,21 @@ services:
       --concurrency=2
       --queues=default
     env_file: .env
+    environment:
+      REDIS_URL: "redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}@redis:6379/0"
+      CELERY_BROKER_URL: "redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}@redis:6379/0"
+      CELERY_RESULT_BACKEND: "redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}@redis:6379/1"
+      S3_ENDPOINT_URL: "http://minio:9000"
+      AWS_ACCESS_KEY_ID: "${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in .env}"
+      AWS_SECRET_ACCESS_KEY: "${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env}"
+      S3_BUCKET_NAME: "${S3_BUCKET_NAME:-agriscan-uploads}"
     volumes:
       - ./models:/app/models:ro
       - ./logs:/app/logs
     depends_on:
       redis:
+        condition: service_healthy
+      minio:
         condition: service_healthy
     networks:
       - agriscan_net
@@ -62,6 +81,10 @@ services:
       celery -A app.workers.tasks.celery_app beat
       --loglevel=info
     env_file: .env
+    environment:
+      REDIS_URL: "redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}@redis:6379/0"
+      CELERY_BROKER_URL: "redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}@redis:6379/0"
+      CELERY_RESULT_BACKEND: "redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}@redis:6379/1"
     depends_on:
       redis:
         condition: service_healthy
@@ -81,11 +104,17 @@ services:
       celery -A app.workers.tasks.celery_app flower
       --port=5555
     env_file: .env
+    environment:
+      REDIS_URL: "redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}@redis:6379/0"
+      CELERY_BROKER_URL: "redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}@redis:6379/0"
+      CELERY_RESULT_BACKEND: "redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}@redis:6379/1"
     ports:
-      - "5555:5555"
+      - "127.0.0.1:5555:5555"
     depends_on:
-      - redis
-      - worker
+      redis:
+        condition: service_healthy
+      worker:
+        condition: service_started
     networks:
       - agriscan_net
 
@@ -94,11 +123,20 @@ services:
     image: redis:7-alpine
     container_name: agriscan_redis
     restart: unless-stopped
-    ports:
-      - "6379:6379"
+    # No published port: only containers on agriscan_net can reach Redis.
+    expose:
+      - "6379"
+    environment:
+      REDIS_PASSWORD: "${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}"
+      REDISCLI_AUTH: "${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}"
     volumes:
       - redis_data:/data
-    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru
+    command:
+      - sh
+      - -c
+      - >-
+        exec redis-server --appendonly yes --maxmemory 512mb
+        --maxmemory-policy allkeys-lru --requirepass "$$REDIS_PASSWORD"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -113,12 +151,11 @@ services:
     container_name: agriscan_minio
     restart: unless-stopped
     ports:
-      - "9000:9000"     # S3 API
-      - "9001:9001"     # Web console
+      - "127.0.0.1:9000:9000"     # S3 API
+      - "127.0.0.1:9001:9001"     # Web console
     environment:
-      # Development-only defaults; override them from the shell for any shared host.
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-agriscan}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-agriscan_secret}
+      MINIO_ROOT_USER: "${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in .env}"
+      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env}"
     volumes:
       - minio_data:/data
     command: server /data --console-address ":9001"
