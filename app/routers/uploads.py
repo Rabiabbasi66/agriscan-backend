@@ -1,7 +1,5 @@
-# SECURITY: this router is DORMANT — it is only mounted when
-# ENABLE_DOMAIN_ROUTERS=true (default: False). Its endpoints do NOT verify
-# resource ownership, so enabling it before owner-scoping is added would
-# expose other users' data (IDOR). Do not enable in production.
+# Domain router — mounted only when ENABLE_DOMAIN_ROUTERS=true.
+# Uploads are scoped to the uploader and to fields owned by that user.
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from typing import List, Optional
@@ -9,7 +7,9 @@ from typing import List, Optional
 from app.dependencies import get_db, get_current_active_user
 from app.schemas.upload import UploadOut, JobStatusOut
 from app.schemas.common import DataResponse
-from app.services.upload_service import create_upload, get_upload
+from app.services.upload_service import (
+    create_upload, get_upload, get_owned_upload_doc,
+)
 import logging
 
 router = APIRouter(
@@ -56,7 +56,7 @@ async def get_one(
     current_user=Depends(get_current_active_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ):
-    upload = await get_upload(upload_id, db)
+    upload = await get_upload(upload_id, str(current_user["_id"]), db)
     return DataResponse(data=upload)
 
 
@@ -66,7 +66,8 @@ async def job_status(
     current_user=Depends(get_current_active_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ):
-    """Poll the processing job status for an upload."""
+    """Poll the processing job status for an upload owned by the caller."""
+    await get_owned_upload_doc(upload_id, str(current_user["_id"]), db)
     job = await db.jobs.find_one({"upload_id": upload_id})
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")

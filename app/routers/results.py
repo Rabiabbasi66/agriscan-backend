@@ -1,7 +1,5 @@
-# SECURITY: this router is DORMANT — it is only mounted when
-# ENABLE_DOMAIN_ROUTERS=true (default: False). Its endpoints do NOT verify
-# resource ownership, so enabling it before owner-scoping is added would
-# expose other users' data (IDOR). Do not enable in production.
+# Domain router — mounted only when ENABLE_DOMAIN_ROUTERS=true.
+# Results are visible only when the related upload/field belongs to the caller.
 from pathlib import Path
 from typing import List
 
@@ -12,6 +10,9 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from app.dependencies import get_db, get_current_active_user
 from app.schemas.analysis import AnalysisResultOut, FieldHistoryItem, DiseaseSummaryItem, DetectionItem
 from app.schemas.common import DataResponse
+from app.services.field_service import get_owned_field_doc
+from app.utils.validation import validate_object_id
+from bson import ObjectId
 
 router = APIRouter(
     prefix="/results",
@@ -35,6 +36,16 @@ def _build_result(doc: dict) -> AnalysisResultOut:
     )
 
 
+async def _require_owned_upload(upload_id: str, owner_id: str, db) -> dict:
+    validate_object_id(upload_id, "upload id")
+    upload = await db.uploads.find_one(
+        {"_id": ObjectId(upload_id), "uploaded_by": owner_id}
+    )
+    if not upload:
+        raise HTTPException(status_code=404, detail="Result not found")
+    return upload
+
+
 @router.get(
     "/upload/{upload_id}",
     response_model=DataResponse[AnalysisResultOut],
@@ -45,6 +56,7 @@ async def get_by_upload(
     current_user=Depends(get_current_active_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ):
+    await _require_owned_upload(upload_id, str(current_user["_id"]), db)
     doc = await db.analysis_results.find_one({"upload_id": upload_id})
     if not doc:
         raise HTTPException(status_code=404, detail="Result not found — processing may still be running")
@@ -61,6 +73,7 @@ async def get_field_history(
     current_user=Depends(get_current_active_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ):
+    await get_owned_field_doc(field_id, str(current_user["_id"]), db)
     cursor = db.analysis_results.find(
         {"field_id": field_id},
         sort=[("created_at", -1)],
@@ -90,6 +103,13 @@ async def download_pdf(
     current_user=Depends(get_current_active_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ):
+    try:
+        await _require_owned_upload(upload_id, str(current_user["_id"]), db)
+    except HTTPException as exc:
+        if exc.status_code == 404:
+            raise HTTPException(status_code=404, detail="PDF report not available")
+        raise
+
     doc = await db.analysis_results.find_one(
         {"upload_id": upload_id}, projection={"report_pdf_url": 1}
     )
