@@ -104,6 +104,42 @@ def check_rate_limit(
         bucket.append(now)
 
 
+def check_user_rate_limit(
+    user_id: str,
+    *,
+    limit: int,
+    window_seconds: int,
+    scope: str,
+) -> None:
+    """Raise 429 when this authenticated user has seen more than `limit` hits
+    for `scope` within `window_seconds`. Same in-process sliding window as
+    check_rate_limit, keyed by account instead of client IP."""
+    key = f"{scope}:user:{user_id}"
+    now = time.monotonic()
+    with _lock:
+        _windows[key] = window_seconds
+        bucket = _buckets[key]
+
+        while bucket and now - bucket[0] > window_seconds:
+            bucket.popleft()
+
+        global _sweep_counter
+        _sweep_counter += 1
+        if _sweep_counter >= _SWEEP_EVERY:
+            _sweep_counter = 0
+            _prune_expired(now)
+
+        if len(bucket) >= limit:
+            retry_after = int(window_seconds - (now - bucket[0])) + 1
+            raise HTTPException(
+                status_code=429,
+                detail="Too many requests. Please try again later.",
+                headers={"Retry-After": str(retry_after)},
+            )
+
+        bucket.append(now)
+
+
 def _prune_expired(now: float) -> None:
     """Drop every bucket whose timestamps have all aged out. Called every
     _SWEEP_EVERY checks; O(number of tracked keys) but rare."""

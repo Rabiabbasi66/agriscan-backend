@@ -22,6 +22,7 @@ from app.utils.security_headers import (
 from app.routers import auth, farms, health
 from app.routers import predict
 from app.routers import predictions
+from app.routers import chat
 
 # Domain routers are owner-scoped but remain opt-in via
 # ENABLE_DOMAIN_ROUTERS=true (default false). Import lazily so disabling
@@ -364,6 +365,7 @@ for router, tag in [
     *_domain_routers,
     (predict.router, "Disease Prediction"),
     (predictions.router, "Predictions"),
+    (chat.router, "Disease Advisor"),
 ]:
     app.include_router(router, prefix=PREFIX, tags=[tag])
 

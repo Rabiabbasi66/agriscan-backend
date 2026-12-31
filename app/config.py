@@ -181,7 +181,7 @@ class Settings(BaseSettings):
     LLM_PROVIDER: str = "gemini"
     LLM_API_KEY: str = ""
     LLM_MODEL: str = "gemini-3.8-flash"
-    LLM_TIMEOUT_SECONDS: float = 30.0
+    LLM_TIMEOUT_SECONDS: float = 40.0
     # Embedding model used for the kb_chunks collection. Changing the model or
     # the dimension needs a re-ingest and a matching Atlas vector index.
     EMBEDDING_MODEL: str = "gemini-embedding-001"
