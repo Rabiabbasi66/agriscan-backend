@@ -42,6 +42,15 @@ Related links:
   If MongoDB is down, the result still returns with `saved_to_db: false` and `prediction_id: null`.
 - If the model cannot load, `/predict` returns `503`.
 
+### Disease Advisor chat (RAG)
+
+- `POST /api/v1/chat` (JWT required) answers crop-disease and app questions from a curated knowledge base.
+- Flow: embed the question (`gemini-embedding-001`), `$vectorSearch` top-k on the `kb_chunks` MongoDB collection, then a grounded Gemini answer under a strict system prompt.
+- Optional `prediction_id` attaches one of the user's saved scans (owner-checked; another user's scan returns `404`). `language` is `"en"` or `"ur"` (default `"en"`); Urdu answers use a fixed glossary (`rag/urdu_glossary.json`) and RTL-friendly wording.
+- Fixed texts (dose refusal, quota/busy errors, out-of-scope refusal) are localised per language; a dose guard (English + Urdu patterns) replaces any answer containing a real dose or mixing rate.
+- Per-account rate limit (`CHAT_RATE_LIMIT` per `RATE_LIMIT_WINDOW_SECONDS`, in memory — exact only with one worker/container).
+- Knowledge base lives in `rag/knowledge/` (38 classes, healthy care, app FAQ, app guide). Ingest with `python rag/ingest.py` (idempotent); validate with `python rag/validate_kb.py`; eval with `python rag/eval/run_eval.py`. Full steps in `RAG_SETUP.md`.
+
 ### Accounts and history
 
 - Register, login, logout, token refresh, profile read and update, and password change.
@@ -109,16 +118,26 @@ agriscan-backend/
 ├── organize_dataset_fixed.py
 ├── eval_confusion_matrix.py
 ├── check_results.py
+├── rag/                          # Disease Advisor knowledge base and tooling
+│   ├── knowledge/                # per-crop JSON + healthy_care, app_faq, app_guide
+│   ├── urdu_glossary.json        # fixed Urdu terms for language="ur" answers
+│   ├── chunker.py                # knowledge entries -> chunks
+│   ├── embeddings.py             # Gemini embedding client (ingest + query)
+│   ├── create_index.py           # Atlas vector index setup
+│   ├── ingest.py                 # idempotent embed + upsert into kb_chunks
+│   ├── validate_kb.py            # knowledge base validator
+│   ├── eval/                     # run_eval.py + questions.json (40 questions)
+│   └── TODO.md                   # app facts verified during the app-guide work
 ├── tests/
 │   ├── conftest.py
-│   └── test_*.py                # 12 test files
+│   └── test_*.py                 # 12 test files
 └── app/
     ├── main.py                  # FastAPI app, middleware, router mounting
     ├── config.py                # settings from environment
     ├── database.py              # MongoDB connection and indexes
     ├── dependencies.py          # JWT user dependencies
-    ├── routers/                 # auth, farms, health, predict, predictions, fields, uploads, results, notifications
-    ├── services/                # disease predictor, plant gate, disease info, farm/field/upload/notification/report services
+    ├── routers/                 # auth, chat, farms, health, predict, predictions, fields, uploads, results, notifications
+    ├── services/                # disease predictor, plant gate, disease info, chat_service, llm, farm/field/upload/notification/report services
     ├── schemas/                 # request and response models
     ├── models/                  # MongoDB document helpers
     ├── utils/                   # security, rate limit, audit, headers, storage, validation, logger
@@ -151,6 +170,7 @@ Health routes are mounted at the root.
 | POST | `/api/v1/predict` | Optional | Anonymous scan is allowed. A valid token saves the result. A bad or expired token returns `401`. |
 | GET | `/api/v1/predictions` | Yes | Paginated history. Query: `page` (default 1), `page_size` (default 20, max 100) |
 | GET | `/api/v1/predictions/{prediction_id}` | Yes | Owner only; other users get `404` |
+| POST | `/api/v1/chat` | Yes | Disease Advisor. Body: `message`, optional `prediction_id`, `history`, `language` (`en`/`ur`). Returns `answer`, `sources`, `used_prediction`. |
 | POST | `/api/v1/farms` | Yes | Create a farm |
 | GET | `/api/v1/farms` | Yes | List own farms, paginated |
 | GET | `/api/v1/farms/{farm_id}` | Yes | Owner only |
@@ -251,6 +271,21 @@ Values below are placeholders or defaults, not real secrets.
 | `APP_NAME`, `APP_VERSION`, `DEBUG` | No | App metadata. Defaults `AgriScan 3D API`, `1.0.0`, `false`. |
 | `CLASSIFIER_API_URL`, `CLASSIFIER_API_KEY` | No | Reserved settings for a remote classifier. The current predictor uses local model files. |
 
+### Disease Advisor (LLM and RAG)
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `LLM_PROVIDER` | For chat | `gemini` enables the Disease Advisor. Default `gemini`. |
+| `LLM_API_KEY` | For chat | Gemini API key. Also used for query embeddings. Never commit or log it. |
+| `LLM_MODEL` | For chat | Primary Gemini model for answers. |
+| `LLM_FALLBACK_MODEL` | No | Comma-separated fallback models tried on quota (429) or availability (503) errors. |
+| `EMBEDDING_MODEL` | No | Embedding model for ingest and chat. Default `gemini-embedding-001`. Changing it requires a re-ingest. |
+| `EMBEDDING_DIM` | No | Embedding dimensions. Default `768`. |
+| `RAG_VECTOR_INDEX` | No | Atlas vector index name on `kb_chunks`. Default `vector_index`. |
+| `RAG_TOP_K` | No | Retrieved chunks per question. Default `4`. |
+| `CHAT_MAX_MESSAGE_CHARS` | No | Max question length. Default `1000`. |
+| `CHAT_RATE_LIMIT` | No | Messages per window per account. Default `10`. In memory: exact only with one worker/container. |
+
 ### Model
 
 | Variable | Required | Purpose |
@@ -339,7 +374,7 @@ Run the backend tests from the backend folder:
 ```
 
 - Test command: `pytest tests/ -q` (also configured in `pytest.ini`).
-- The suite has 12 test files and passed 142 tests on `main` before this README edit.
+- The suite has 12 test files and passed 187 tests on `main` (includes the Disease Advisor chat tests with a mocked LLM).
 - Tests use a mocked MongoDB and do not need a live database or server.
 - There is no compile or bundle step for the Python backend.
 - Optional container build:
