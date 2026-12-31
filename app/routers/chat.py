@@ -12,7 +12,7 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from app.config import settings
 from app.dependencies import get_current_active_user, get_db
 from app.schemas.chat import ChatRequest, ChatResponse, ChatSource
-from app.services.chat_service import ChatUnavailableError, answer_question
+from app.services.chat_service import ChatUnavailableError, _fixed, answer_question
 from app.utils.ratelimit import check_user_rate_limit
 
 router = APIRouter()
@@ -38,7 +38,7 @@ async def chat(
     )
 
     if settings.LLM_PROVIDER.lower() != "gemini" or not settings.LLM_API_KEY:
-        raise HTTPException(503, "Disease Advisor is not available.")
+        raise HTTPException(503, _fixed(payload.language, "busy"))
 
     prediction = None
     if payload.prediction_id:
@@ -60,6 +60,7 @@ async def chat(
             message=payload.message,
             history=payload.history,
             prediction=prediction,
+            language=payload.language,
         )
     except ChatUnavailableError as exc:
         headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after else None

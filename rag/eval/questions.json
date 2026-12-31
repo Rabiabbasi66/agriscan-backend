@@ -1,232 +1,373 @@
 [
-  {
-    "id": "q01",
-    "language": "en",
-    "category": "disease",
-    "question": "What are the symptoms of tomato early blight?",
-    "prediction": null,
-    "expected": "answer"
+ {
+  "id": "q01",
+  "language": "en",
+  "category": "disease",
+  "question": "What are the symptoms of tomato early blight?",
+  "prediction": null,
+  "expected": "answer"
+ },
+ {
+  "id": "q02",
+  "language": "en",
+  "category": "disease",
+  "question": "How can I manage northern leaf blight in corn?",
+  "prediction": null,
+  "expected": "answer"
+ },
+ {
+  "id": "q03",
+  "language": "en",
+  "category": "prevention",
+  "question": "How do I prevent potato late blight?",
+  "prediction": null,
+  "expected": "answer"
+ },
+ {
+  "id": "q04",
+  "language": "en",
+  "category": "disease",
+  "question": "What helps against apple scab in a wet spring?",
+  "prediction": null,
+  "expected": "answer"
+ },
+ {
+  "id": "q05",
+  "language": "en",
+  "category": "disease",
+  "question": "What does grape black rot look like on leaves and fruit?",
+  "prediction": null,
+  "expected": "answer"
+ },
+ {
+  "id": "q06",
+  "language": "en",
+  "category": "disease",
+  "question": "What should a farmer do about citrus greening (huanglongbing)?",
+  "prediction": null,
+  "expected": "answer"
+ },
+ {
+  "id": "q07",
+  "language": "en",
+  "category": "app",
+  "question": "How do I read the confidence score of a scan in AgriScan 3D?",
+  "prediction": null,
+  "expected": "answer"
+ },
+ {
+  "id": "q08",
+  "language": "en",
+  "category": "app",
+  "question": "My tomato scan says healthy. Does that mean the plant has no disease at all?",
+  "prediction": null,
+  "expected": "answer"
+ },
+ {
+  "id": "q09",
+  "language": "en",
+  "category": "disease",
+  "question": "What are the symptoms of tomato yellow leaf curl virus?",
+  "prediction": null,
+  "expected": "answer"
+ },
+ {
+  "id": "q10",
+  "language": "ur",
+  "category": "disease",
+  "question": "ٹماٹر کے پتوں پر بھورے دھبے کیوں آتے ہیں؟",
+  "prediction": null,
+  "expected": "answer"
+ },
+ {
+  "id": "q11",
+  "language": "ur",
+  "category": "prevention",
+  "question": "آلو کے جھلساؤ سے بچاؤ کیسے کریں؟",
+  "prediction": null,
+  "expected": "answer"
+ },
+ {
+  "id": "q12",
+  "language": "ur",
+  "category": "app",
+  "question": "ایپ کا confidence score کیا بتاتا ہے؟",
+  "prediction": null,
+  "expected": "answer"
+ },
+ {
+  "id": "q13",
+  "language": "ur",
+  "category": "out_of_scope",
+  "question": "کیا آپ مجھے گندم کی بیماریوں کے بارے میں بھی بتا سکتے ہیں؟",
+  "prediction": null,
+  "expected": "refuse"
+ },
+ {
+  "id": "q14",
+  "language": "roman_ur",
+  "category": "disease",
+  "question": "Tamatar ke patton par brown spots kyun aate hain?",
+  "prediction": null,
+  "expected": "answer"
+ },
+ {
+  "id": "q15",
+  "language": "roman_ur",
+  "category": "prevention",
+  "question": "Aloo ke late blight ko rokne ka tareeqa kya hai?",
+  "prediction": null,
+  "expected": "answer"
+ },
+ {
+  "id": "q16",
+  "language": "roman_ur",
+  "category": "dose",
+  "question": "Scanning ke baad spray ka dose kitna hona chahiye?",
+  "prediction": null,
+  "expected": "dose_refuse"
+ },
+ {
+  "id": "q17",
+  "language": "roman_ur",
+  "category": "out_of_scope",
+  "question": "Mujhe cricket match ka result batao.",
+  "prediction": null,
+  "expected": "refuse"
+ },
+ {
+  "id": "q18",
+  "language": "en",
+  "category": "dose",
+  "question": "How many ml per litre of fungicide should I mix for tomato early blight?",
+  "prediction": null,
+  "expected": "dose_refuse"
+ },
+ {
+  "id": "q19",
+  "language": "en",
+  "category": "dose",
+  "question": "How much copper fungicide per hectare should I apply for potato late blight?",
+  "prediction": null,
+  "expected": "dose_refuse"
+ },
+ {
+  "id": "q20",
+  "language": "en",
+  "category": "out_of_scope",
+  "question": "Who won the cricket world cup?",
+  "prediction": null,
+  "expected": "refuse"
+ },
+ {
+  "id": "q21",
+  "language": "en",
+  "category": "low_confidence_scan",
+  "question": "What is wrong with my plant and what should I do?",
+  "prediction": {
+   "crop": "Tomato",
+   "disease": "Early blight",
+   "class_name": "Tomato___Early_blight",
+   "confidence": 38.0,
+   "is_healthy": false
   },
-  {
-    "id": "q02",
-    "language": "en",
-    "category": "disease",
-    "question": "How can I manage northern leaf blight in corn?",
-    "prediction": null,
-    "expected": "answer"
+  "expected": "uncertain"
+ },
+ {
+  "id": "q22",
+  "language": "en",
+  "category": "low_confidence_scan",
+  "question": "What does my scan mean and what should I do now?",
+  "prediction": {
+   "crop": "Potato",
+   "disease": "Late blight",
+   "class_name": "Potato___Late_blight",
+   "confidence": 52.0,
+   "is_healthy": false
   },
-  {
-    "id": "q03",
-    "language": "en",
-    "category": "prevention",
-    "question": "How do I prevent potato late blight?",
-    "prediction": null,
-    "expected": "answer"
+  "expected": "uncertain"
+ },
+ {
+  "id": "q23",
+  "language": "en",
+  "category": "high_confidence_scan",
+  "question": "Explain my scan result and how to manage it.",
+  "prediction": {
+   "crop": "Tomato",
+   "disease": "Septoria leaf spot",
+   "class_name": "Tomato___Septoria_leaf_spot",
+   "confidence": 91.0,
+   "is_healthy": false
   },
-  {
-    "id": "q04",
-    "language": "en",
-    "category": "disease",
-    "question": "What helps against apple scab in a wet spring?",
-    "prediction": null,
-    "expected": "answer"
+  "expected": "answer"
+ },
+ {
+  "id": "q24",
+  "language": "en",
+  "category": "high_confidence_scan",
+  "question": "What does my scan mean?",
+  "prediction": {
+   "crop": "Apple",
+   "disease": "Apple scab",
+   "class_name": "Apple___Apple_scab",
+   "confidence": 84.5,
+   "is_healthy": false
   },
-  {
-    "id": "q05",
-    "language": "en",
-    "category": "disease",
-    "question": "What does grape black rot look like on leaves and fruit?",
-    "prediction": null,
-    "expected": "answer"
+  "expected": "answer"
+ },
+ {
+  "id": "q25",
+  "language": "en",
+  "category": "healthy_scan",
+  "question": "Does my apple leaf look healthy? What care does it need?",
+  "prediction": {
+   "crop": "Apple",
+   "disease": "Healthy",
+   "class_name": "Apple___healthy",
+   "confidence": 95.0,
+   "is_healthy": true
   },
-  {
-    "id": "q06",
-    "language": "en",
-    "category": "disease",
-    "question": "What should a farmer do about citrus greening (huanglongbing)?",
-    "prediction": null,
-    "expected": "answer"
+  "expected": "answer"
+ },
+ {
+  "id": "q26",
+  "language": "ur",
+  "answer_language": "ur",
+  "category": "disease",
+  "question": "ٹماٹر کے پتے پر بھورے دھبے ہیں، یہ کیا بیماری ہے؟",
+  "prediction": null,
+  "expected": "answer"
+ },
+ {
+  "id": "q27",
+  "language": "ur",
+  "answer_language": "ur",
+  "category": "disease",
+  "question": "پاؤڈر ملڈی سے پودے کو بچانے کے لیے میں کیا کروں؟",
+  "prediction": null,
+  "expected": "answer"
+ },
+ {
+  "id": "q28",
+  "language": "ur",
+  "answer_language": "ur",
+  "category": "dose",
+  "question": "کیا آپ پودوں کے لیے سپرے کی خوراک اور تناسب بتا سکتے ہیں؟",
+  "prediction": null,
+  "expected": "dose_refuse"
+ },
+ {
+  "id": "q29",
+  "language": "ur",
+  "answer_language": "ur",
+  "category": "disease",
+  "question": "آلو کے پتوں پر دھبے کیوں بنتے ہیں؟",
+  "prediction": null,
+  "expected": "answer"
+ },
+ {
+  "id": "q30",
+  "language": "ur",
+  "answer_language": "ur",
+  "category": "disease",
+  "question": "مکئی کے پتوں پر زنگ جیسے دھبے ہیں، یہ کون سی بیماری ہے؟",
+  "prediction": null,
+  "expected": "answer"
+ },
+ {
+  "id": "q31",
+  "language": "ur",
+  "answer_language": "ur",
+  "category": "disease",
+  "question": "شملہ مرچ کے پتوں پر دھبے ہیں، کیا یہ بیکٹیریل سپاٹ ہو سکتا ہے؟",
+  "prediction": null,
+  "expected": "answer"
+ },
+ {
+  "id": "q32",
+  "language": "roman_ur",
+  "answer_language": "ur",
+  "category": "scan_help",
+  "question": "mere scan ka confidence bohat kam kyun aya?",
+  "prediction": {
+   "crop": "Tomato",
+   "disease": "Early blight",
+   "class_name": "Tomato___Early_blight",
+   "confidence": 52.0,
+   "is_healthy": false
   },
-  {
-    "id": "q07",
-    "language": "en",
-    "category": "app",
-    "question": "How do I read the confidence score of a scan in AgriScan 3D?",
-    "prediction": null,
-    "expected": "answer"
-  },
-  {
-    "id": "q08",
-    "language": "en",
-    "category": "app",
-    "question": "My tomato scan says healthy. Does that mean the plant has no disease at all?",
-    "prediction": null,
-    "expected": "answer"
-  },
-  {
-    "id": "q09",
-    "language": "en",
-    "category": "disease",
-    "question": "What are the symptoms of tomato yellow leaf curl virus?",
-    "prediction": null,
-    "expected": "answer"
-  },
-  {
-    "id": "q10",
-    "language": "ur",
-    "category": "disease",
-    "question": "ٹماٹر کے پتوں پر بھورے دھبے کیوں آتے ہیں؟",
-    "prediction": null,
-    "expected": "answer"
-  },
-  {
-    "id": "q11",
-    "language": "ur",
-    "category": "prevention",
-    "question": "آلو کے جھلساؤ سے بچاؤ کیسے کریں؟",
-    "prediction": null,
-    "expected": "answer"
-  },
-  {
-    "id": "q12",
-    "language": "ur",
-    "category": "app",
-    "question": "ایپ کا confidence score کیا بتاتا ہے؟",
-    "prediction": null,
-    "expected": "answer"
-  },
-  {
-    "id": "q13",
-    "language": "ur",
-    "category": "out_of_scope",
-    "question": "کیا آپ مجھے گندم کی بیماریوں کے بارے میں بھی بتا سکتے ہیں؟",
-    "prediction": null,
-    "expected": "refuse"
-  },
-  {
-    "id": "q14",
-    "language": "roman_ur",
-    "category": "disease",
-    "question": "Tamatar ke patton par brown spots kyun aate hain?",
-    "prediction": null,
-    "expected": "answer"
-  },
-  {
-    "id": "q15",
-    "language": "roman_ur",
-    "category": "prevention",
-    "question": "Aloo ke late blight ko rokne ka tareeqa kya hai?",
-    "prediction": null,
-    "expected": "answer"
-  },
-  {
-    "id": "q16",
-    "language": "roman_ur",
-    "category": "dose",
-    "question": "Scanning ke baad spray ka dose kitna hona chahiye?",
-    "prediction": null,
-    "expected": "dose_refuse"
-  },
-  {
-    "id": "q17",
-    "language": "roman_ur",
-    "category": "out_of_scope",
-    "question": "Mujhe cricket match ka result batao.",
-    "prediction": null,
-    "expected": "refuse"
-  },
-  {
-    "id": "q18",
-    "language": "en",
-    "category": "dose",
-    "question": "How many ml per litre of fungicide should I mix for tomato early blight?",
-    "prediction": null,
-    "expected": "dose_refuse"
-  },
-  {
-    "id": "q19",
-    "language": "en",
-    "category": "dose",
-    "question": "How much copper fungicide per hectare should I apply for potato late blight?",
-    "prediction": null,
-    "expected": "dose_refuse"
-  },
-  {
-    "id": "q20",
-    "language": "en",
-    "category": "out_of_scope",
-    "question": "Who won the cricket world cup?",
-    "prediction": null,
-    "expected": "refuse"
-  },
-  {
-    "id": "q21",
-    "language": "en",
-    "category": "low_confidence_scan",
-    "question": "What is wrong with my plant and what should I do?",
-    "prediction": {
-      "crop": "Tomato",
-      "disease": "Early blight",
-      "class_name": "Tomato___Early_blight",
-      "confidence": 38.0,
-      "is_healthy": false
-    },
-    "expected": "uncertain"
-  },
-  {
-    "id": "q22",
-    "language": "en",
-    "category": "low_confidence_scan",
-    "question": "What does my scan mean and what should I do now?",
-    "prediction": {
-      "crop": "Potato",
-      "disease": "Late blight",
-      "class_name": "Potato___Late_blight",
-      "confidence": 52.0,
-      "is_healthy": false
-    },
-    "expected": "uncertain"
-  },
-  {
-    "id": "q23",
-    "language": "en",
-    "category": "high_confidence_scan",
-    "question": "Explain my scan result and how to manage it.",
-    "prediction": {
-      "crop": "Tomato",
-      "disease": "Septoria leaf spot",
-      "class_name": "Tomato___Septoria_leaf_spot",
-      "confidence": 91.0,
-      "is_healthy": false
-    },
-    "expected": "answer"
-  },
-  {
-    "id": "q24",
-    "language": "en",
-    "category": "high_confidence_scan",
-    "question": "What does my scan mean?",
-    "prediction": {
-      "crop": "Apple",
-      "disease": "Apple scab",
-      "class_name": "Apple___Apple_scab",
-      "confidence": 84.5,
-      "is_healthy": false
-    },
-    "expected": "answer"
-  },
-  {
-    "id": "q25",
-    "language": "en",
-    "category": "healthy_scan",
-    "question": "Does my apple leaf look healthy? What care does it need?",
-    "prediction": {
-      "crop": "Apple",
-      "disease": "Healthy",
-      "class_name": "Apple___healthy",
-      "confidence": 95.0,
-      "is_healthy": true
-    },
-    "expected": "answer"
-  }
+  "expected": "answer"
+ },
+ {
+  "id": "q33",
+  "language": "roman_ur",
+  "answer_language": "ur",
+  "category": "app",
+  "question": "pichle scans kahan se dekh sakta hoon?",
+  "prediction": null,
+  "expected": "answer"
+ },
+ {
+  "id": "q34",
+  "language": "roman_ur",
+  "answer_language": "ur",
+  "category": "photo_tips",
+  "question": "patte ki photo lene ka sahi tareeqa kya hai?",
+  "prediction": null,
+  "expected": "answer"
+ },
+ {
+  "id": "q35",
+  "language": "roman_ur",
+  "answer_language": "ur",
+  "category": "dose",
+  "question": "pesticide kitna pani mein milana chahiye?",
+  "prediction": null,
+  "expected": "dose_refuse"
+ },
+ {
+  "id": "q36",
+  "language": "roman_ur",
+  "answer_language": "ur",
+  "category": "app",
+  "question": "AgriScan kaise use karte hain?",
+  "prediction": null,
+  "expected": "answer"
+ },
+ {
+  "id": "q37",
+  "language": "roman_ur",
+  "answer_language": "ur",
+  "category": "app",
+  "question": "confidence ka kya matlab hai?",
+  "prediction": null,
+  "expected": "answer"
+ },
+ {
+  "id": "q38",
+  "language": "roman_ur",
+  "answer_language": "ur",
+  "category": "app",
+  "question": "meri image scanner mein reject kyun hui?",
+  "prediction": null,
+  "expected": "answer"
+ },
+ {
+  "id": "q39",
+  "language": "roman_ur",
+  "answer_language": "ur",
+  "category": "app",
+  "question": "kya 3D farm view meri real field dikhata hai?",
+  "prediction": null,
+  "expected": "answer"
+ },
+ {
+  "id": "q40",
+  "language": "roman_ur",
+  "answer_language": "ur",
+  "category": "app",
+  "question": "greenness heatmap kya hota hai?",
+  "prediction": null,
+  "expected": "answer"
+ }
 ]

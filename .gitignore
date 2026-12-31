@@ -37,3 +37,7 @@ structure.txt
 *.cache
 
 yolov8n.pt
+
+# local smoke-test artifacts (tokens, helper scripts)
+smoke_tokens.json
+tools/

@@ -8,9 +8,9 @@
     "body": "AgriScan 3D is a crop leaf scan app. A user uploads or takes a photo of a leaf. A trained image classifier (YOLOv8n-cls) compares the photo with the 38 plant disease classes it learned. The scan report shows the best matching class, the confidence score in percent, a general disease reference card, and a 3D model preview. The classifier gives one label for the whole image. It does not draw bounding boxes and does not say how much leaf area is affected.",
     "sources": [
       {
-        "title": "AgriScan 3D frontend repository",
-        "publisher": "GitHub",
-        "url": "https://github.com/Rabiabbasi66/Agriscan-3D-frontend"
+        "title": "AgriScan app guide",
+        "publisher": "AgriScan",
+        "url": ""
       }
     ]
   },
@@ -23,9 +23,9 @@
     "body": "The model knows 38 classes: 26 disease or pest classes and 12 healthy classes across Apple, Blueberry, Cherry, Corn, Grape, Orange, Peach, Bell pepper, Potato, Raspberry, Soybean, Squash, Strawberry and Tomato. The training images come from the PlantVillage dataset. PlantVillage photos are mostly single leaves on plain backgrounds, taken under controlled light. A real field photo with soil, shadows, mixed leaves or blur can look different. So a prediction can be wrong for reasons that have nothing to do with the disease itself.",
     "sources": [
       {
-        "title": "An open access repository of images on plant health to enable the development of mobile disease diagnostics (Hughes & Salathé, 2015)",
-        "publisher": "arXiv",
-        "url": "https://arxiv.org/abs/1511.08060"
+        "title": "AgriScan app guide",
+        "publisher": "AgriScan",
+        "url": ""
       }
     ]
   },
@@ -38,14 +38,9 @@
     "body": "The confidence score is the softmax probability of the top class, shown from 0 to 100 percent. It tells how strongly the classifier prefers one class over the others for that image. It is not a medical-style certainty and not the chance that a plant is truly diseased. A high score can still be wrong if the photo is blurry, the leaf is not in the training set, or the disease looks like another class. A score below 60 percent should be treated as uncertain. In that case, take a sharper photo of a single leaf in good light, fill the frame with the leaf, and scan again.",
     "sources": [
       {
-        "title": "Taking Photos of Plant Disease Problems",
-        "publisher": "Mississippi State University Extension Service",
-        "url": "https://extension.msstate.edu/publications/taking-photos-plant-disease-problems"
-      },
-      {
-        "title": "An open access repository of images on plant health to enable the development of mobile disease diagnostics (Hughes & Salathé, 2015)",
-        "publisher": "arXiv",
-        "url": "https://arxiv.org/abs/1511.08060"
+        "title": "AgriScan app guide",
+        "publisher": "AgriScan",
+        "url": ""
       }
     ]
   },
@@ -58,9 +53,9 @@
     "body": "Put one leaf on a plain, even background, such as a white sheet of paper. Use soft daylight and avoid hard shadows and direct flash. Fill most of the frame with the leaf and keep the camera in focus. Photograph the part with clear symptoms, and include some healthy leaf edge for contrast. If the leaf has spots on both sides, scan the upper side first. Take two or three photos from different leaves and compare the results.",
     "sources": [
       {
-        "title": "Taking Photos of Plant Disease Problems",
-        "publisher": "Mississippi State University Extension Service",
-        "url": "https://extension.msstate.edu/publications/taking-photos-plant-disease-problems"
+        "title": "AgriScan app guide",
+        "publisher": "AgriScan",
+        "url": ""
       }
     ]
   },
@@ -73,9 +68,9 @@
     "body": "A healthy class means the classifier found no disease pattern from its training set in the photo. It does not prove the plant is free of pests, nutrient problems, weather damage or diseases the model was never trained on. Keep scouting the crop after rain or irrigation. If you see new spots or yellowing later, take a new photo and scan again.",
     "sources": [
       {
-        "title": "An open access repository of images on plant health to enable the development of mobile disease diagnostics (Hughes & Salathé, 2015)",
-        "publisher": "arXiv",
-        "url": "https://arxiv.org/abs/1511.08060"
+        "title": "AgriScan app guide",
+        "publisher": "AgriScan",
+        "url": ""
       }
     ]
   },
@@ -88,14 +83,9 @@
     "body": "A scan is a first opinion only. Many crop diseases share symptoms: yellow halos, brown spots, curling leaves. A lab test or a field visit by an extension officer is the reliable way to confirm a disease. Before you spend money on sprays or destroy plants, confirm the problem with your local agriculture officer or extension service. Follow the product label for any treatment and ask a local agriculture officer about doses and mixing. The app does not give chemical doses or mixing rates.",
     "sources": [
       {
-        "title": "Taking Photos of Plant Disease Problems",
-        "publisher": "Mississippi State University Extension Service",
-        "url": "https://extension.msstate.edu/publications/taking-photos-plant-disease-problems"
-      },
-      {
-        "title": "Penn State Extension — Plant Disease Fact Sheets",
-        "publisher": "Penn State Extension",
-        "url": "https://extension.psu.edu/plant-diseases"
+        "title": "AgriScan app guide",
+        "publisher": "AgriScan",
+        "url": ""
       }
     ]
   },
@@ -108,9 +98,9 @@
     "body": "A guest can scan a leaf without an account. Guest scans are not saved to scan history. When a user is logged in, the scan is saved and appears in the Prediction History with its date, crop, disease name and confidence. A user can only see their own saved scans. The Disease Advisor chat needs a logged-in account and can use one of your saved scans as context.",
     "sources": [
       {
-        "title": "AgriScan 3D backend repository",
-        "publisher": "GitHub",
-        "url": "https://github.com/Rabiabbasi66/agriscan-backend"
+        "title": "AgriScan app guide",
+        "publisher": "AgriScan",
+        "url": ""
       }
     ]
   },
@@ -123,14 +113,9 @@
     "body": "The Disease Advisor answers questions from a small, fixed knowledge base of crop disease pages from public extension services. It looks up the most relevant text passages for your question and writes an answer from them. Every answer lists its sources, so you can read the original page. If the knowledge base has no passage on your question, the advisor says it cannot answer instead of guessing. The advisor does not see your photo. It only sees the saved scan result you attach to the chat, such as the crop, the predicted class and the confidence.",
     "sources": [
       {
-        "title": "Penn State Extension — Plant Disease Fact Sheets",
-        "publisher": "Penn State Extension",
-        "url": "https://extension.psu.edu/plant-diseases"
-      },
-      {
-        "title": "Cornell Plant Disease Diagnostic Clinic",
-        "publisher": "Cornell University",
-        "url": "https://plantclinic.cornell.edu/"
+        "title": "AgriScan app guide",
+        "publisher": "AgriScan",
+        "url": ""
       }
     ]
   },
@@ -143,9 +128,9 @@
     "body": "The Disease Advisor answers in the language you write in: English, Urdu script or Roman Urdu. Keep each message short and focused on one question about a crop, disease, symptom or prevention step. Very long messages are rejected. Each user can send a limited number of messages per minute. The chat does not store your message text in logs.",
     "sources": [
       {
-        "title": "AgriScan 3D backend repository",
-        "publisher": "GitHub",
-        "url": "https://github.com/Rabiabbasi66/agriscan-backend"
+        "title": "AgriScan app guide",
+        "publisher": "AgriScan",
+        "url": ""
       }
     ]
   },
@@ -158,14 +143,9 @@
     "body": "Most leaf diseases spread in wet foliage, so the first steps are the same for many crops: rotate crops, use clean seed or transplants, keep the canopy open with pruning or spacing, water at the base in the morning, mulch to stop soil splash, remove and destroy infected leaves and crop debris, and control weeds around the field. Check the crop every week, more often in wet or humid weather. These steps lower disease pressure. They do not replace a confirmed diagnosis or a product label.",
     "sources": [
       {
-        "title": "UC IPM — Pest Management Guidelines",
-        "publisher": "UC Statewide IPM Program",
-        "url": "https://ipm.ucanr.edu/"
-      },
-      {
-        "title": "University of Minnesota Extension — Plant Diseases",
-        "publisher": "University of Minnesota Extension",
-        "url": "https://extension.umn.edu/plant-diseases"
+        "title": "AgriScan app guide",
+        "publisher": "AgriScan",
+        "url": ""
       }
     ]
   },
@@ -178,14 +158,9 @@
     "body": "Contact your local agriculture officer or extension service when: the scan confidence is below 60 percent, the result changes between photos of the same plant, the problem spreads fast, the crop is wilting or dying, or you plan to apply any chemical product. In some regions, a serious disease such as citrus greening or potato late blight must be reported to the plant health authority. A local officer can also give doses and mixing rates that fit your crop and your region. Always follow the product label.",
     "sources": [
       {
-        "title": "Penn State Extension — Plant Disease Fact Sheets",
-        "publisher": "Penn State Extension",
-        "url": "https://extension.psu.edu/plant-diseases"
-      },
-      {
-        "title": "Cornell Plant Disease Diagnostic Clinic",
-        "publisher": "Cornell University",
-        "url": "https://plantclinic.cornell.edu/"
+        "title": "AgriScan app guide",
+        "publisher": "AgriScan",
+        "url": ""
       }
     ]
   }

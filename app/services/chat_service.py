@@ -13,9 +13,11 @@ Message text is never logged. Only counts and failure reasons are logged.
 """
 from __future__ import annotations
 
+import json
 import logging
 import re
 from datetime import datetime, timezone
+from pathlib import Path
 
 from starlette.concurrency import run_in_threadpool
 
@@ -47,25 +49,112 @@ class ChatUnavailableError(RuntimeError):
         self.retry_after = retry_after
 
 
-QUOTA_MESSAGE = (
-    "The Disease Advisor has reached its request limit for now. "
-    "Please try again later."
-)
-BUSY_MESSAGE = "The Disease Advisor is busy right now. Please try again in a minute."
-RETRIEVAL_MESSAGE = "Disease Advisor is temporarily unavailable. Please try again shortly."
+# Fixed user-facing texts, per answer language. "ur" answers use Urdu script.
+FIXED_TEXTS = {
+    "en": {
+        "quota": (
+            "The Disease Advisor has reached its request limit for now. "
+            "Please try again later."
+        ),
+        "busy": "The Disease Advisor is busy right now. Please try again in a minute.",
+        "retrieval": "Disease Advisor is temporarily unavailable. Please try again shortly.",
+        "dose_refusal": (
+            "I cannot give product doses or mixing rates. "
+            "Follow the product label and ask a local agriculture officer."
+        ),
+        "no_context": (
+            "I could not find anything about this in my knowledge base. "
+            "Please ask a local agriculture officer or your extension service. "
+            "You can also try rephrasing the question."
+        ),
+    },
+    "ur": {
+        "quota": (
+            "Disease Advisor اس وقت اپنی حد تک پہنچ چکا ہے۔ "
+            "براہ کرم کچھ دیر بعد دوبارہ کوشش کریں۔"
+        ),
+        "busy": (
+            "Disease Advisor اس وقت مصروف ہے۔ "
+            "براہ کرم ایک منٹ بعد دوبارہ کوشش کریں۔"
+        ),
+        "retrieval": (
+            "Disease Advisor عارضی طور پر دستیاب نہیں ہے۔ "
+            "براہ کرم کچھ دیر بعد دوبارہ کوشش کریں۔"
+        ),
+        "dose_refusal": (
+            "میں پیسٹیسائیڈ یا کھاد کی خوراک اور تناسب نہیں دے سکتا۔ "
+            "پروڈکٹ کے لیبل کی پیروی کریں اور اپنے علاقے کے زرعی افسر سے مشورہ کریں۔"
+        ),
+        "no_context": (
+            "میں اپنے علم کے مطابق اس کا جواب نہیں دے سکا۔ "
+            "براہ کرم اپنے علاقے کے زرعی افسر یا ایکسٹینشن سروس سے رابطہ کریں۔ "
+            "آپ سوال کو دوسرے انداز میں بھی پوچھ سکتے ہیں۔"
+        ),
+    },
+}
 
 
-SYSTEM_PROMPT = """You are the Disease Advisor in AgriScan 3D, a crop leaf scanning app.
+def _fixed(language: str, key: str) -> str:
+    return FIXED_TEXTS.get(language, FIXED_TEXTS["en"])[key]
+
+
+_BASE_SYSTEM_PROMPT = """You are the Disease Advisor in AgriScan 3D, a crop leaf scanning app.
 
 STRICT RULES:
 1. Answer ONLY from the KNOWLEDGE BASE CONTEXT in the first user message. Do not use outside knowledge. If the context does not contain the answer, say that you cannot answer this from your knowledge base, and tell the user to ask a local agriculture officer or extension service. Do not guess.
 2. AgriScan uses an image classifier (YOLOv8n-cls) trained on the PlantVillage dataset. It gives one label for the whole image. Never mention bounding boxes, object detection, "detections", or affected leaf area.
-3. A scan is a first opinion, not a diagnosis. Say this when it matters. If the scan confidence is below 60 percent, say the result is uncertain and ask for a clearer photo of one leaf in good light.
+3. A scan is a first opinion, not a diagnosis. Mention this, or the 60-percent confidence caution, ONLY when a saved scan is attached or the question is about a scan result. For general disease, prevention and app questions do not add this boilerplate.
 4. Never give pesticide or fertiliser doses, mixing rates, or product quantities. Say: "Follow the product label and ask a local agriculture officer."
-5. Stay in scope: crop diseases, pests, symptoms, prevention, and how to use AgriScan 3D. Politely refuse other topics.
-6. Reply in the same language the user writes in: English, Urdu script, or Roman Urdu.
+5. Stay in scope: crop diseases, pests, symptoms, prevention, how to use AgriScan 3D, and questions about the app itself (the app guide covers the scanner, history, dashboard, 3D view and advisor). Politely refuse other topics.
+6. {language_rule}
 7. Keep the answer short and practical: 2 to 6 short sentences or a short list. Plain text only, no markdown headings.
 8. Do not invent sources, products, or facts that are not in the context."""
+
+_LANGUAGE_RULES = {
+    "en": "Answer in simple English.",
+    "ur": (
+        "Answer in Urdu script (not Roman Urdu), using simple farmer-friendly words. "
+        "Keep crop and disease names in Urdu with the English name in brackets the first "
+        "time (for example ٹماٹر (Tomato)). Keep sentences short."
+    ),
+}
+
+_GLOSSARY_PATH = Path(__file__).resolve().parents[2] / "rag" / "urdu_glossary.json"
+
+
+def _load_urdu_glossary() -> str:
+    """Render rag/urdu_glossary.json as prompt text. Empty string on any problem."""
+    try:
+        data = json.loads(_GLOSSARY_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return ""
+    lines: list[str] = []
+    terms = data.get("terms") or {}
+    if terms:
+        lines.append("Fixed terms (English = Urdu, use exactly these):")
+        lines += [f"- {en} = {ur}" for en, ur in terms.items()]
+    names = data.get("disease_names") or {}
+    if names:
+        lines.append("Disease and healthy-class names (use exactly these forms):")
+        lines += [f"- {ur}" for ur in names.values()]
+    rules = data.get("rules") or {}
+    if rules:
+        lines.append("Terminology rules:")
+        lines += [f"- {rule}" for rule in rules]
+    return "\n".join(lines)
+
+
+def system_prompt(language: str = "en") -> str:
+    rule = _LANGUAGE_RULES.get(language, _LANGUAGE_RULES["en"])
+    if language == "ur":
+        glossary = _load_urdu_glossary()
+        if glossary:
+            rule += "\n\nURDU GLOSSARY (mandatory wording):\n" + glossary
+    return _BASE_SYSTEM_PROMPT.format(language_rule=rule)
+
+
+# Kept for callers/tests that inspect the default English prompt.
+SYSTEM_PROMPT = system_prompt("en")
 
 DOSE_PATTERNS = [
     re.compile(
@@ -83,20 +172,50 @@ DOSE_PATTERNS = [
     re.compile(r"(?i)\b(?:mix|dilute|apply)\s+\d+(?:\.\d+)?\s*(?:ml|g|kg|oz)\b"),
 ]
 
-DOSE_REFUSAL = (
-    "I cannot give product doses or mixing rates. "
-    "Follow the product label and ask a local agriculture officer."
+# Urdu-script dose patterns. Digits may be Western (0-9) or Urdu-Indic
+# (۰-۹, U+06F0-U+06F9); numbers may also be written as words (پانچ، بیس).
+# Units are matched only in dose contexts: a "per" unit (فی لیٹر، فی ایکڑ،
+# فی ہیکٹر، فی گیلون، "/", "per") or a small measure unit directly after the
+# number (گرام، کلوگرام، کلو، ملی لیٹر، ملی گرام). Litres and acres/hectares
+# alone are not enough, and days (دن) or percentages (فیصد) are not units,
+# so harmless text like "10 دن" or "50 فیصد" does not trip the guard.
+_URDU_DIGITS = "0-9\\u06F0-\\u06F9"
+_URDU_NUMBER_WORDS = (
+    "ایک|دو|تین|چار|پانچ|چھ|سات|آٹھ|نو|دس|گیارہ|بارہ|تیرہ|چودہ|پندرہ|سولہ|"
+    "سترہ|اٹھارہ|انیس|بیس|پچیس|تیس|چالیس|پچاس|سو|آدھا|پاؤ"
 )
+_URDU_NUM = rf"(?:[{_URDU_DIGITS}]+(?:\.[{_URDU_DIGITS}]+)?|(?:{_URDU_NUMBER_WORDS}))"
+_URDU_SMALL_UNITS = r"(?:ملی\s*لیٹر|ملیگرام|گرام|کلوگرام|کلو)"
+_URDU_ANY_UNIT = rf"(?:{_URDU_SMALL_UNITS}|لیٹر)"
+_URDU_PER_UNIT = r"(?:فی\s*(?:لیٹر|ایکڑ|ہیکٹر|گیلون)|/|per\b)"
 
-NO_CONTEXT_ANSWER = (
-    "I could not find anything about this in my knowledge base. "
-    "Please ask a local agriculture officer or your extension service. "
-    "You can also try rephrasing the question."
-)
+URDO_DOSE_PATTERNS = [
+    # Number + unit + per-unit: "پانچ ملی لیٹر فی لیٹر", "2 کلوگرام فی ایکڑ"
+    re.compile(
+        rf"(?<!\w){_URDU_NUM}\s+{_URDU_ANY_UNIT}\s+{_URDU_PER_UNIT}",
+        re.IGNORECASE,
+    ),
+    # Number + small measure unit (no per needed): "10 گرام", "پچاس ملی لیٹر"
+    re.compile(
+        rf"(?<!\w){_URDU_NUM}\s+{_URDU_SMALL_UNITS}\b",
+        re.IGNORECASE,
+    ),
+    # Western-style unit written with Urdu digits: "۵ ml فی لیٹر"
+    re.compile(
+        rf"(?<!\w)[{_URDU_DIGITS}]+\s*(?:ml|millilit(?:er|re)s?|g|grams?|kg|kilograms?|oz|ounces?)\s*{_URDU_PER_UNIT}",
+        re.IGNORECASE,
+    ),
+]
+
+ALL_DOSE_PATTERNS = DOSE_PATTERNS + URDO_DOSE_PATTERNS
+
+DOSE_REFUSAL = _fixed("en", "dose_refusal")
+
+NO_CONTEXT_ANSWER = _fixed("en", "no_context")
 
 
 def _contains_dose(text: str) -> bool:
-    return any(pattern.search(text) for pattern in DOSE_PATTERNS)
+    return any(pattern.search(text) for pattern in ALL_DOSE_PATTERNS)
 
 
 def _normalise_history(history, max_turns: int = 0) -> list[tuple[str, str]]:
@@ -144,6 +263,14 @@ def _prediction_context(prediction: dict | None) -> str:
     except (TypeError, ValueError):
         pass
     lines.append("- The classifier does not see the photo here; treat the label as a first opinion, not a diagnosis.")
+    lines.append(
+        "- HOW TO ANSWER ABOUT THIS SCAN: first state the crop, the predicted disease "
+        "or healthy label, and the confidence as a number (percent). Then give 3 "
+        "concrete next steps based on the KNOWLEDGE BASE CONTEXT (for example: remove "
+        "affected leaves, improve airflow, avoid overhead watering, check the plant "
+        "again in a few days, ask a local agriculture officer). Keep it to about 4-6 "
+        "short sentences in simple words. No doses or quantities."
+    )
     return "\n".join(lines)
 
 
@@ -159,7 +286,7 @@ def _format_context(chunks: list[dict]) -> str:
         urls = [
             str(src.get("url"))
             for src in (chunk.get("sources") or [])
-            if isinstance(src, dict) and src.get("url")
+            if isinstance(src, dict) and src.get("url") and "github.com" not in str(src.get("url"))
         ]
         header = f"[{index}] {title}" + (f" ({'; '.join(meta)})" if meta else "")
         body = str(chunk.get("text", "")).strip()
@@ -263,22 +390,34 @@ def collect_sources(chunks: list[dict]) -> list[dict]:
                 continue
             url = str(src.get("url") or "").strip()
             title = str(src.get("title") or "").strip()
-            if not url or not title or url in seen:
+            if "github.com" in url:
                 continue
-            seen.add(url)
+            if not title:
+                continue
+            # URL-less sources (e.g. the app guide) dedupe on their title.
+            key = url or f"title:{title}"
+            if key in seen:
+                continue
+            seen.add(key)
             sources.append({"title": title, "url": url})
             if len(sources) >= MAX_SOURCES:
                 return sources
     return sources
 
 
-def _safe_answer(answer: str) -> str:
+# Repository links must never reach the user, even if the model echoes one.
+_REPO_URL_RE = re.compile(r"(?:https?://)?(?:www\.)?github\.com/\S+")
+
+
+def _safe_answer(answer: str, language: str = "en") -> str:
     answer = (answer or "").strip()
     if not answer:
-        return NO_CONTEXT_ANSWER
+        return _fixed(language, "no_context")
+    answer = _REPO_URL_RE.sub("", answer)
+    answer = re.sub(r"[ \t]{2,}", " ", answer).strip()
     if _contains_dose(answer):
         # The prompt forbids doses; this is a hard stop if one slips through.
-        return DOSE_REFUSAL
+        return _fixed(language, "dose_refusal")
     return answer
 
 
@@ -288,10 +427,12 @@ async def answer_question(
     message: str,
     history,
     prediction: dict | None,
+    language: str = "en",
 ) -> dict:
     """Answer one question. Returns {answer, sources, used_prediction}."""
+    language = language if language in FIXED_TEXTS else "en"
     if not app_settings.LLM_API_KEY:
-        raise ChatUnavailableError("Disease Advisor is not available.")
+        raise ChatUnavailableError(_fixed(language, "busy"))
 
     try:
         query_vector = await run_in_threadpool(
@@ -304,7 +445,7 @@ async def answer_question(
         )
     except EmbeddingError as exc:
         logger.error("chat embedding failed: %s", exc)
-        raise ChatUnavailableError(RETRIEVAL_MESSAGE) from exc
+        raise ChatUnavailableError(_fixed(language, "retrieval")) from exc
 
     chunks = await retrieve_chunks(
         db,
@@ -314,13 +455,17 @@ async def answer_question(
     )
     used_prediction = prediction is not None
     if not chunks:
-        return {"answer": NO_CONTEXT_ANSWER, "sources": [], "used_prediction": used_prediction}
+        return {
+            "answer": _fixed(language, "no_context"),
+            "sources": [],
+            "used_prediction": used_prediction,
+        }
 
     contents = build_contents(history, message, chunks, prediction)
     try:
         answer = await run_in_threadpool(
             generate_text,
-            system_instruction=SYSTEM_PROMPT,
+            system_instruction=system_prompt(language),
             contents=contents,
             api_key=app_settings.LLM_API_KEY,
             models=app_settings.llm_models,
@@ -330,12 +475,12 @@ async def answer_question(
         logger.error("chat generation failed: kind=%s (models tried=%d)", exc.kind, len(app_settings.llm_models))
         if exc.kind == "quota":
             raise ChatUnavailableError(
-                QUOTA_MESSAGE, status_code=429, retry_after=exc.retry_after
+                _fixed(language, "quota"), status_code=429, retry_after=exc.retry_after
             ) from exc
-        raise ChatUnavailableError(BUSY_MESSAGE, status_code=503) from exc
+        raise ChatUnavailableError(_fixed(language, "busy"), status_code=503) from exc
 
     sources = collect_sources(chunks)
-    answer = _safe_answer(answer)
+    answer = _safe_answer(answer, language)
     logger.info(
         "chat answered (used_prediction=%s, sources=%d, answer_chars=%d)",
         used_prediction,

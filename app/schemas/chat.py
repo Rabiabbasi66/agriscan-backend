@@ -30,6 +30,9 @@ class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1)
     prediction_id: str | None = Field(default=None, max_length=MAX_PREDICTION_ID_CHARS)
     history: list[ChatTurn] = Field(default_factory=list, max_length=MAX_HISTORY_ITEMS)
+    # Answer language: English or Urdu script. The user may type in either
+    # language or Roman Urdu; the reply follows this option.
+    language: Literal["en", "ur"] = "en"
 
     @field_validator("message")
     @classmethod

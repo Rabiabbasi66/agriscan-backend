@@ -30,6 +30,35 @@ variables (all optional except the key — see below):
 | `CHAT_MAX_HISTORY_TURNS` | `6` | Earlier conversation turns sent with each question. |
 | `CHAT_RATE_LIMIT` | `10` | Max chat requests per user per rate-limit window. |
 
+### Answer language (English / Urdu)
+
+`POST /api/v1/chat` accepts an optional `language` field: `"en"` (default) or
+`"ur"`. The user may type in English, Urdu script or Roman Urdu; the answer
+language follows this option. In `ur` mode the system prompt requires Urdu
+script (not Roman Urdu), simple farmer-friendly wording, crop/disease names in
+Urdu with the English name in brackets the first time (e.g. ٹماٹر (Tomato)),
+and short sentences. All fixed texts — the dose refusal, the no-context
+refusal, the quota/busy/retrieval errors, and the "not available" error — are
+localised in `app/services/chat_service.py::FIXED_TEXTS`.
+
+The dose guard also understands Urdu: Urdu-Indic digits (۰-۹), Urdu number
+words (پانچ، بیس …) and Urdu unit words (ملی لیٹر، گرام، کلو، لیٹر) with
+per-units (فی لیٹر، فی ایکڑ، فی ہیکٹر، فی گیلون). Days (دن) and percentages
+(فیصد) are not units, so harmless text does not trip it.
+
+### App guide knowledge
+
+`rag/knowledge/app_guide.json` documents what AgriScan itself does, written
+only from the code (each entry carries `source: "app code: <file path>"`
+provenance, checked by `rag/validate_kb.py`). After editing any file in
+`rag/knowledge/`, re-run `python rag/ingest.py` — it is idempotent and only
+re-embeds changed or new chunks (one `batchEmbedContents` call per ≤64
+chunks).
+
+The frontend chat has an English | اردو switch (remembered in
+localStorage). Urdu mode uses RTL layout and the self-hosted Noto Naskh
+Arabic font (`@fontsource/noto-naskh-arabic`, imported in `src/main.jsx`).
+
 The same `LLM_API_KEY` is used for both embeddings and generation. The key is
 sent in the `x-goog-api-key` header and is never logged or written to URLs.
 
@@ -103,7 +132,7 @@ python rag/ingest.py             # embed + upsert into kb_chunks
 ```
 
 Requires `MONGODB_URI` / `MONGODB_DB_NAME` and `LLM_API_KEY` in `.env`.
-Validate the knowledge base files first with `python rag/validate_kb.py`.
+Validate the knowledge base files first with `python rag/validate_kb.py   # also checks app-guide provenance fields`.
 
 ## 4. Running the eval
 
@@ -124,6 +153,11 @@ python rag/eval/run_eval.py --delay 2       # seconds between questions
 
 The unit tests (`tests/test_chat.py`) mock the LLM and need no API key and no
 network — they run as part of the normal `pytest` suite.
+
+Eval items may set `answer_language: "ur"` (the question language is the
+separate `language` field). For those, the runner fails the item unless the
+answer contains Urdu script, and it reuses the service's dose patterns so a
+dose leak in Urdu also counts as a failure.
 
 ## 5. Running locally
 

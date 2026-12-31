@@ -349,10 +349,20 @@ def test_system_prompt_has_strict_rules():
     prompt = chat_service.SYSTEM_PROMPT
     assert "ONLY from the KNOWLEDGE BASE CONTEXT" in prompt
     assert "Never mention bounding boxes" in prompt
-    assert "below 60 percent" in prompt
+    assert "60-percent confidence caution" in prompt
+    assert "ONLY when a saved scan is attached" in prompt
     assert "Never give pesticide or fertiliser doses" in prompt
     assert "Stay in scope" in prompt
-    assert "Urdu" in prompt
+    assert "app guide" in prompt
+
+
+def test_system_prompt_urdu_rule():
+    prompt = chat_service.system_prompt("ur")
+    assert "Urdu script" in prompt
+    assert "not Roman Urdu" in prompt
+    assert "ٹماٹر (Tomato)" in prompt
+    # English prompt stays English-only.
+    assert "Urdu script" not in chat_service.SYSTEM_PROMPT
 
 
 async def test_out_of_scope_answer_is_returned_unchanged(fake_llm, monkeypatch):
@@ -395,6 +405,85 @@ async def test_busy_error_returns_friendly_503_json(fake_llm, monkeypatch):
     body = resp.json()
     assert set(body) == {"detail"}
     assert "busy" in body["detail"]
+
+
+# ── Language option ───────────────────────────────────────────────────────
+
+async def test_invalid_language_returns_422(fake_llm):
+    _wire(FakeDb())
+    resp = await _post({"message": "hello", "language": "fr"})
+    assert resp.status_code == 422
+    assert fake_llm["prompts"] == []
+
+
+async def test_urdu_language_is_accepted(fake_llm):
+    _wire(FakeDb())
+    question = "ٹماٹر کی فصل کیسے بچائیں؟"
+    resp = await _post({"message": question, "language": "ur"})
+    assert resp.status_code == 200
+    # Retrieval embedded the Urdu question itself (multilingual embedding model).
+    assert fake_llm["query"] == question
+
+
+async def test_urdu_prompt_and_localised_texts(fake_llm, monkeypatch):
+    seen = {}
+
+    def _generate(*, system_instruction, contents, **_kw):
+        seen["system"] = system_instruction
+        return "ٹماٹر (Tomato) کی جلدی بلیائٹ ایک فنگس کی بیماری ہے۔"
+
+    monkeypatch.setattr(chat_service, "generate_text", _generate)
+    _wire(FakeDb())
+    resp = await _post({"message": "tell me about early blight", "language": "ur"})
+    assert resp.status_code == 200
+    assert "Urdu script" in seen["system"]
+
+
+async def test_urdu_quota_error_is_localised(fake_llm, monkeypatch):
+    def _boom(**_kw):
+        raise LLMError("all models are out of quota", kind="quota", retry_after=30)
+
+    monkeypatch.setattr(chat_service, "generate_text", _boom)
+    _wire(FakeDb())
+    resp = await _post({"message": "hi", "language": "ur"})
+    assert resp.status_code == 429
+    detail = resp.json()["detail"]
+    assert any("\u0600" <= ch <= "\u06FF" for ch in detail)
+
+
+def test_localised_fixed_texts():
+    ur_dose = chat_service._fixed("ur", "dose_refusal")
+    assert any("\u0600" <= ch <= "\u06FF" for ch in ur_dose)
+    assert chat_service._safe_answer("Spray 5 ml per litre.", "ur") == ur_dose
+    en_dose = chat_service._fixed("en", "dose_refusal")
+    assert chat_service._safe_answer("Spray 5 ml per litre.", "en") == en_dose
+    assert chat_service._safe_answer("Spray 5 ml per litre.") == chat_service.DOSE_REFUSAL
+
+
+# ── Urdu dose guard ───────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("bad", [
+    "پانی میں پانچ ملی لیٹر فی لیٹر سپرے ملائیں۔",
+    "10 گرام فی ایکڑ کھاد ڈالیں۔",
+    "پچاس ملی لیٹر پانی میں شامل کریں۔",
+    "۲ کلوگرام فی ہیکٹر استعمال کریں۔",
+    "5 ملی لیٹر فی لیٹر پانی میں ملائیں۔",
+])
+def test_urdu_dose_guard_blocks_doses(bad):
+    assert chat_service._contains_dose(bad)
+    assert chat_service._safe_answer(bad, "ur") == chat_service._fixed("ur", "dose_refusal")
+
+
+@pytest.mark.parametrize("safe", [
+    "پودے کو 10 دن تک پانی دیتے رہیں۔",
+    "نمی 50 فیصد رکھیں۔",
+    "یہ پودا 2 سال میں بڑا ہو جائے گا۔",
+    "کاشت کے بعد 15 دن انتظار کریں۔",
+    "Keep humidity near 60 percent for 10 days.",
+])
+def test_urdu_dose_guard_ignores_harmless_text(safe):
+    assert not chat_service._contains_dose(safe)
+    assert chat_service._safe_answer(safe, "ur") == safe
 
 
 # ── Fallback model list ───────────────────────────────────────────────────

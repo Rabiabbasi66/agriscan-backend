@@ -1,0 +1,283 @@
+[
+  {
+    "id": "app_guide_what_is",
+    "title": "What AgriScan 3D is",
+    "language": "en",
+    "category": "app",
+    "crop": null,
+    "class_name": null,
+    "tags": [
+      "overview",
+      "about",
+      "agriscan"
+    ],
+    "body": "AgriScan 3D is a web app for scanning crop leaves with a phone or computer camera. A farmer uploads a photo (or takes one with the camera), and a trained image classifier names the most likely crop and disease or pest, with a confidence score. The app also has a virtual 3D farm view with a simulated drone survey, a 2D crop-health map, prediction history for signed-in users, and a Disease Advisor chat that answers questions from a curated knowledge base. The disease predictions come from a real AI model; the 3D farm, drone flight and health map are visual simulations.",
+    "source": "app code: src/App.jsx, src/components/ImageScanner.jsx (frontend repo)",
+    "sources": [
+      {
+        "title": "AgriScan app guide",
+        "publisher": "AgriScan",
+        "url": ""
+      }
+    ]
+  },
+  {
+    "id": "app_guide_image_analysis",
+    "title": "How AI image analysis works and why images are rejected",
+    "language": "en",
+    "category": "app",
+    "crop": null,
+    "class_name": null,
+    "tags": [
+      "scanner",
+      "upload",
+      "reject",
+      "confidence",
+      "threshold",
+      "report"
+    ],
+    "body": "In the AI Image Analysis section a user can upload a photo, take one with the camera, paste an image, or drop a file onto the scan area. Before the model runs, the app checks the image. It rejects files that are not images, photos the plant-domain check judges not to be a plant leaf (for example a picture of a person, animal, object or scene), images that are too blurry or have too little detail, and anything over the size limits. If the image passes, the classifier compares it with its 38 trained classes. A class is only reported when its confidence reaches the minimum reporting threshold of 40 percent; below that the report says no confident detection instead of guessing. The scan report shows the crop, the disease or healthy label, the confidence percent, the disease category, the top 3 predictions from the ranked list, a general disease reference card, a greenness heatmap, and a button to save the scan to history or ask the Disease Advisor about it. Confidence is the model's preference score for that label on this photo; it is not a guarantee the plant is truly diseased.",
+    "source": "app code: src/components/ImageScanner.jsx, backend/app/services/disease_predictor.py, backend/app/services/domain_guard.py, backend/app/config.py",
+    "sources": [
+      {
+        "title": "AgriScan app guide",
+        "publisher": "AgriScan",
+        "url": ""
+      }
+    ]
+  },
+  {
+    "id": "app_guide_supported_classes",
+    "title": "Supported crops and the 38 classes",
+    "language": "en",
+    "category": "app",
+    "crop": null,
+    "class_name": null,
+    "tags": [
+      "crops",
+      "classes",
+      "supported",
+      "plantvillage",
+      "list"
+    ],
+    "body": "The classifier knows 14 crops and 38 classes in total: Tomato (bacterial spot, early blight, late blight, leaf mold, Septoria leaf spot, spider mites, target spot, mosaic virus, yellow leaf curl virus, healthy); Apple (scab, black rot, cedar apple rust, healthy); Corn (gray leaf spot, common rust, northern leaf blight, healthy); Potato (early blight, late blight, healthy); Grape (black rot, Esca/black measles, leaf blight, healthy); Pepper (bacterial spot, healthy); Peach (bacterial spot, healthy); Cherry (powdery mildew, healthy); Strawberry (leaf scorch, healthy); Squash (powdery mildew); Orange (citrus greening, also called HLB or citrus psyllid disease); Blueberry (healthy); Raspberry (healthy); Soybean (healthy). A photo of any other crop, or a disease the model was not trained on, can still produce a label, but it may be wrong. The Supported Crops section of the app lists the same classes.",
+    "source": "app code: src/components/SupportedCrops.jsx, backend/app/services/disease_predictor.py",
+    "sources": [
+      {
+        "title": "AgriScan app guide",
+        "publisher": "AgriScan",
+        "url": ""
+      }
+    ]
+  },
+  {
+    "id": "app_guide_exg_heatmap",
+    "title": "The greenness heatmap (ExG) and what it means",
+    "language": "en",
+    "category": "app",
+    "crop": null,
+    "class_name": null,
+    "tags": [
+      "exg",
+      "heatmap",
+      "greenness",
+      "ndvi",
+      "scan report"
+    ],
+    "body": "After a scan, the app draws a greenness heatmap over the uploaded photo. It computes the Excess Green index (ExG = 2 x green minus red minus blue) for every pixel and colours greener areas differently from yellower or browner ones. A mean ExG number is shown as the Vegetation Greenness Index. This is only an approximation made from a normal RGB photo. True NDVI needs a near-infrared camera that phones and drones for this app do not have, so the heatmap shows relative greenness of the photo, not measured plant health. Shadows, soil colour, lighting and the background all change the colours. Use it as a rough visual guide together with the disease label, never as a diagnosis.",
+    "source": "app code: src/components/GreennessHeatmap.jsx",
+    "sources": [
+      {
+        "title": "AgriScan app guide",
+        "publisher": "AgriScan",
+        "url": ""
+      }
+    ]
+  },
+  {
+    "id": "app_guide_prediction_history",
+    "title": "Prediction history and saving scans",
+    "language": "en",
+    "category": "app",
+    "crop": null,
+    "class_name": null,
+    "tags": [
+      "history",
+      "saved scans",
+      "account"
+    ],
+    "body": "When a signed-in user runs a scan, the result is saved to their prediction history automatically. The Prediction History section lists saved scans newest first, with the crop, disease or healthy label, confidence and date. Only the account owner can see their scans; asking about someone else's scan id returns not found. Scans made while logged out are not saved to history. From a saved scan the user can press Ask about this result to attach that scan to a Disease Advisor question, so follow-up questions know which plant and label they are about.",
+    "source": "app code: src/components/PredictionHistory.jsx, backend/app/routers/predict.py",
+    "sources": [
+      {
+        "title": "AgriScan app guide",
+        "publisher": "AgriScan",
+        "url": ""
+      }
+    ]
+  },
+  {
+    "id": "app_guide_account",
+    "title": "Creating an account and signing in",
+    "language": "en",
+    "category": "app",
+    "crop": null,
+    "class_name": null,
+    "tags": [
+      "login",
+      "register",
+      "account",
+      "jwt"
+    ],
+    "body": "The Prediction History section has a sign-in form with two tabs: Log in and Register. Register asks for an email, a password, a full name and an optional phone number. Log in takes the email and password. After signing in, the app keeps the session for that browser tab only; closing the tab ends the session, though the refresh token can renew an expired access token while the tab stays open. A Sign out button ends the session. An account is needed for saved scan history and for the Disease Advisor chat; the image scanner itself can be used without an account, but those scans are not saved.",
+    "source": "app code: src/components/AuthPanel.jsx, src/context/AuthContext.jsx",
+    "sources": [
+      {
+        "title": "AgriScan app guide",
+        "publisher": "AgriScan",
+        "url": ""
+      }
+    ]
+  },
+  {
+    "id": "app_guide_dashboard_stats",
+    "title": "Dashboard, stats cards and analytics",
+    "language": "en",
+    "category": "app",
+    "crop": null,
+    "class_name": null,
+    "tags": [
+      "dashboard",
+      "stats",
+      "analytics",
+      "demo data"
+    ],
+    "body": "The top of the page is a 3D virtual farm scene with a simulated drone. Below it, the Scan Dashboard controls the virtual mission (flight pattern, altitude, speed, capture interval) and shows surveyed coverage. The stats cards at the top show numbers such as scans run and diseases found. When the user is signed in, these figures are computed from their real saved scans; before sign-in, or for fields with no data, the cards show demo telemetry that is explicitly marked as demo. The Analytics section (Field Analytics) charts information about detections on the virtual field. Parts of the dashboard are demonstrations of what a drone survey could look like; they are not measurements from a real field.",
+    "source": "app code: src/components/StatsCards.jsx, src/components/ScanDashboard.jsx, src/components/FieldAnalytics.jsx",
+    "sources": [
+      {
+        "title": "AgriScan app guide",
+        "publisher": "AgriScan",
+        "url": ""
+      }
+    ]
+  },
+  {
+    "id": "app_guide_3d_survey",
+    "title": "The 3D virtual drone survey",
+    "language": "en",
+    "category": "app",
+    "crop": null,
+    "class_name": null,
+    "tags": [
+      "3d",
+      "drone",
+      "survey",
+      "flight pattern",
+      "simulation"
+    ],
+    "body": "The hero section shows a 3D farm built with Three.js. A virtual drone flies a survey pattern over the field while the user watches; a camera button cycles four views: whole-field overview, a chase view behind the drone, a drone-camera view, and a top-down view. In the Scan Dashboard the user can start or pause the mission and choose the flight pattern: grid (a boustrophedon lawnmower sweep), spiral (an expanding survey), crosshatch (diagonal passes). The survey runs the grid (boustrophedon lawnmower) pattern by default; the dashboard applies its grid default to the mission when the page loads, and the user can switch between grid, spiral and crosshatch. Sliders set altitude between 5 and 30 metres, speed between 1 and 12 metres per second, and the capture interval between 1 and 15 seconds. As the drone flies, grid cells under its footprint are marked as surveyed, giving a coverage percentage. Everything in this scene is simulated for demonstration; no real drone or real field is involved.",
+    "source": "app code: src/three/dronePath.js, src/three/FarmSceneController.js, src/components/ScanDashboard.jsx",
+    "sources": [
+      {
+        "title": "AgriScan app guide",
+        "publisher": "AgriScan",
+        "url": ""
+      }
+    ]
+  },
+  {
+    "id": "app_guide_health_map",
+    "title": "The 2D crop-health map",
+    "language": "en",
+    "category": "app",
+    "crop": null,
+    "class_name": null,
+    "tags": [
+      "health map",
+      "2d",
+      "field",
+      "simulation"
+    ],
+    "body": "Below the analytics section there is a top-down 2D crop-health map: an 18 by 28 grid of field cells coloured from healthy green to stressed colours, with a few disease patches (early blight, powdery mildew, late blight, leaf mold). Hovering a cell shows its simulated health value and disease name, and a green dot tracks the virtual drone's position on the map. The whole map, including the disease patches, is generated randomly when the page loads. It is a demonstration of how a drone survey map could look, not real crop data and not connected to the user's scans.",
+    "source": "app code: src/components/FieldHealthMap.jsx",
+    "sources": [
+      {
+        "title": "AgriScan app guide",
+        "publisher": "AgriScan",
+        "url": ""
+      }
+    ]
+  },
+  {
+    "id": "app_guide_simulated_vs_real",
+    "title": "What is real and what is simulated",
+    "language": "en",
+    "category": "app",
+    "crop": null,
+    "class_name": null,
+    "tags": [
+      "honest",
+      "demo",
+      "simulated",
+      "real",
+      "limitations"
+    ],
+    "body": "Real parts of AgriScan 3D: the leaf classifier and its predictions, the saved prediction history, the stats computed from a signed-in user's own scans, and the Disease Advisor answers. Simulated or demo parts: the 3D farm and virtual drone, its flight patterns and coverage meter, the 2D crop-health map with its random disease patches, the sample leaf images offered in the scanner, and any stat card still labelled demo. The sample images are real leaf photos used only as examples. Nothing in the app reads a real drone camera or a real field, so the 3D view cannot show the user's actual crops.",
+    "source": "app code: src/components/StatsCards.jsx, src/components/FieldHealthMap.jsx, src/three/FarmSceneController.js",
+    "sources": [
+      {
+        "title": "AgriScan app guide",
+        "publisher": "AgriScan",
+        "url": ""
+      }
+    ]
+  },
+  {
+    "id": "app_guide_limitations",
+    "title": "Limitations of the scan results",
+    "language": "en",
+    "category": "app",
+    "crop": null,
+    "class_name": null,
+    "tags": [
+      "limitations",
+      "accuracy",
+      "plantvillage",
+      "not a diagnosis"
+    ],
+    "body": "The classifier was trained on the PlantVillage dataset, whose photos are mostly single leaves on plain backgrounds under controlled light. Real field photos with soil, shadows, mixed leaves, dust or blur can look very different, so accuracy on field photos is usually lower than on clean lab-style images. The model gives one label for the whole photo; it cannot outline the affected area or measure how much of the leaf is diseased. A wrong or low-confidence result does not prove the plant is healthy. A scan is a first opinion to guide scouting, not a diagnosis and not a replacement for a local agriculture officer or plant clinic. When results look wrong, retake the photo with one leaf, good light and a plain background.",
+    "source": "app code: src/components/ImageScanner.jsx, src/components/SupportedCrops.jsx",
+    "sources": [
+      {
+        "title": "AgriScan app guide",
+        "publisher": "AgriScan",
+        "url": ""
+      }
+    ]
+  },
+  {
+    "id": "app_guide_disease_advisor",
+    "title": "Using the Disease Advisor chat",
+    "language": "en",
+    "category": "app",
+    "crop": null,
+    "class_name": null,
+    "tags": [
+      "advisor",
+      "chat",
+      "language",
+      "urdu",
+      "sources"
+    ],
+    "body": "The Disease Advisor is a chat box in its own section of the page; it needs a signed-in account. Type a question about crop diseases, symptoms, prevention or how to use the app, and press Ask Advisor or Enter. Every answer lists its sources so the user can open the original page. Pressing Ask about this result on a scan report attaches that saved scan, so questions like what should I do now know the crop, label and confidence. A language switch at the top of the chat chooses English or Urdu (اردو); the answer then follows the selected language even if the question was typed in the other one or in Roman Urdu. The advisor answers only from its knowledge base, never gives pesticide doses or mixing rates, and refuses unrelated topics. There is a per-account message limit; if it is reached, wait a moment and retry.",
+    "source": "app code: src/components/ChatAdvisor.jsx, src/services/api.js",
+    "sources": [
+      {
+        "title": "AgriScan app guide",
+        "publisher": "AgriScan",
+        "url": ""
+      }
+    ]
+  }
+]
