@@ -1,0 +1,28 @@
+[
+  {
+    "id": "peach_bacterial_spot",
+    "crop": "Peach",
+    "class_name": "Peach___Bacterial_spot",
+    "title": "Peach bacterial spot",
+    "category": "bacterial",
+    "agent": "Xanthomonas arboricola pv. pruni",
+    "overview": "A bacterial disease favoured by warm, wet spring weather that blemishes fruit and can cause heavy leaf loss on susceptible cultivars.",
+    "symptoms": [
+      "Small water-soaked spots that turn purple-brown and angular",
+      "Spots drop out, leaving a shot-hole appearance",
+      "Sunken dark pits and gumming on fruit"
+    ],
+    "management": [
+      "Plant resistant cultivars and avoid highly susceptible ones",
+      "Prune and fertilise to maintain vigour without excess nitrogen",
+      "Avoid overhead irrigation and working in wet foliage"
+    ],
+    "sources": [
+      {
+        "title": "Peach Diseases",
+        "publisher": "Clemson Cooperative Extension",
+        "url": "https://hgic.clemson.edu/factsheet/peach-diseases"
+      }
+    ]
+  }
+]

@@ -1,0 +1,28 @@
+[
+  {
+    "id": "cherry_including_sour_powdery_mildew",
+    "crop": "Cherry",
+    "class_name": "Cherry_(including_sour)___Powdery_mildew",
+    "title": "Cherry powdery mildew",
+    "category": "fungal",
+    "agent": "Podosphaera clandestina",
+    "overview": "A surface mildew that develops on young leaves and shoots, typically in warm weather with high humidity but little free water.",
+    "symptoms": [
+      "White, powdery patches on young leaves and shoot tips",
+      "Leaves may curl, pucker or become distorted",
+      "Powdery growth can spread to fruit stems in severe cases"
+    ],
+    "management": [
+      "Prune to improve air movement and light penetration",
+      "Avoid excessive nitrogen, which promotes dense susceptible growth",
+      "Apply labelled mildew fungicides when first colonies appear"
+    ],
+    "sources": [
+      {
+        "title": "Powdery Mildew / Cherry / Agriculture: Pest Management Guidelines",
+        "publisher": "UC IPM",
+        "url": "https://ipm.ucanr.edu/agriculture/cherry/powdery-mildew/"
+      }
+    ]
+  }
+]

@@ -1,0 +1,28 @@
+[
+  {
+    "id": "squash_powdery_mildew",
+    "crop": "Squash",
+    "class_name": "Squash___Powdery_mildew",
+    "title": "Squash powdery mildew",
+    "category": "fungal",
+    "agent": "Podosphaera xanthii",
+    "overview": "A surface mildew that spreads in warm days with cool nights and can strip photosynthetic area from cucurbit leaves late in the season.",
+    "symptoms": [
+      "White powdery spots on the upper leaf surface",
+      "Patches merge and leaves yellow, brown and dry",
+      "Stems and older leaves affected first in dense plantings"
+    ],
+    "management": [
+      "Plant resistant varieties and space plants for airflow",
+      "Avoid excess nitrogen and overhead watering",
+      "Apply labelled fungicides or biofungicides at first sign, rotating modes of action"
+    ],
+    "sources": [
+      {
+        "title": "Cucurbit Powdery Mildew",
+        "publisher": "NC State Extension",
+        "url": "https://content.ces.ncsu.edu/cucurbit-powdery-mildew"
+      }
+    ]
+  }
+]

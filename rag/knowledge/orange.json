@@ -1,0 +1,29 @@
+[
+  {
+    "id": "orange_haunglongbing_citrus_greening",
+    "crop": "Orange",
+    "class_name": "Orange___Haunglongbing_(Citrus_greening)",
+    "title": "Citrus greening (huanglongbing)",
+    "category": "bacterial",
+    "agent": "Candidatus Liberibacter asiaticus (spread by the Asian citrus psyllid)",
+    "overview": "A systemic, incurable bacterial disease of citrus spread by a psyllid vector; infected trees decline over years and there is no cure.",
+    "symptoms": [
+      "Blotchy, asymmetric yellow mottle that crosses leaf veins",
+      "Lopsided, small fruit that stays green at the bottom and tastes bitter",
+      "Twig dieback, sparse canopy and slow decline"
+    ],
+    "management": [
+      "Use certified disease-free nursery stock",
+      "Control the psyllid vector with scouting and recommended insecticide programs",
+      "Remove confirmed infected trees to protect surrounding groves",
+      "Report suspected cases to the local plant-health authority"
+    ],
+    "sources": [
+      {
+        "title": "Huanglongbing / Citrus / Agriculture: Pest Management Guidelines",
+        "publisher": "UC IPM",
+        "url": "https://ipm.ucanr.edu/agriculture/citrus/huanglongbing/"
+      }
+    ]
+  }
+]

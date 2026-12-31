@@ -1,0 +1,244 @@
+[
+  {
+    "id": "tomato_bacterial_spot",
+    "crop": "Tomato",
+    "class_name": "Tomato___Bacterial_spot",
+    "title": "Tomato bacterial spot",
+    "category": "bacterial",
+    "agent": "Xanthomonas spp.",
+    "overview": "A seed- and debris-borne bacterial disease that spreads with rain splash and handling, defoliating plants in warm, wet weather.",
+    "symptoms": [
+      "Small dark water-soaked spots with yellow halos",
+      "Spots on leaves, stems and green fruit",
+      "Heavy spotting causes leaf drop and sunscald of fruit"
+    ],
+    "management": [
+      "Use certified pathogen-free seed and transplants",
+      "Rotate away from tomato and pepper for at least two years",
+      "Avoid overhead irrigation and working among wet plants",
+      "Copper-based sprays may reduce spread when applied early; follow local guidance"
+    ],
+    "sources": [
+      {
+        "title": "Bacterial Spot / Tomato / Agriculture: Pest Management Guidelines",
+        "publisher": "UC IPM",
+        "url": "https://ipm.ucanr.edu/agriculture/tomato/bacterial-spot/"
+      }
+    ]
+  },
+  {
+    "id": "tomato_early_blight",
+    "crop": "Tomato",
+    "class_name": "Tomato___Early_blight",
+    "title": "Tomato early blight",
+    "category": "fungal",
+    "agent": "Alternaria solani",
+    "overview": "A common foliar disease that typically begins on older lower leaves and progresses upward, becoming more severe on stressed plants.",
+    "symptoms": [
+      "Brown lesions with concentric rings on older leaves",
+      "Yellow halos around lesions and progressive yellowing",
+      "Dark sunken lesions at the stem base and on fruit"
+    ],
+    "management": [
+      "Rotate with non-solanaceous crops for two to three years",
+      "Mulch to reduce soil splash and stake plants for airflow",
+      "Remove infected lower leaves and destroy debris",
+      "Apply labelled fungicides on a preventive schedule when conditions favour disease"
+    ],
+    "sources": [
+      {
+        "title": "Early Blight / Tomato / Agriculture: Pest Management Guidelines",
+        "publisher": "UC IPM",
+        "url": "https://ipm.ucanr.edu/agriculture/tomato/early-blight/"
+      }
+    ]
+  },
+  {
+    "id": "tomato_late_blight",
+    "crop": "Tomato",
+    "class_name": "Tomato___Late_blight",
+    "title": "Tomato late blight",
+    "category": "oomycete",
+    "agent": "Phytophthora infestans",
+    "overview": "A rapidly spreading disease of cool, humid weather that can destroy a planting within days; the same pathogen causes potato late blight.",
+    "symptoms": [
+      "Large, greasy grey-green to brown lesions on leaves and stems",
+      "White fuzzy growth on the underside in damp weather",
+      "Firm brown rot on fruit and rapid plant collapse"
+    ],
+    "management": [
+      "Avoid overhead irrigation and work only in dry foliage",
+      "Remove and destroy infected plants promptly; do not compost them",
+      "Keep potato and tomato plantings separated",
+      "Apply protectant fungicides ahead of wet weather; follow regional warning systems"
+    ],
+    "sources": [
+      {
+        "title": "Late blight of tomato and potato",
+        "publisher": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/agriculture/specialty-crops/vegetable-farming/disease-management/late-blight"
+      }
+    ]
+  },
+  {
+    "id": "tomato_leaf_mold",
+    "crop": "Tomato",
+    "class_name": "Tomato___Leaf_Mold",
+    "title": "Tomato leaf mold",
+    "category": "fungal",
+    "agent": "Passalora fulva",
+    "overview": "A disease most severe in humid greenhouses and tunnels where air movement is poor and leaves stay wet.",
+    "symptoms": [
+      "Pale green to yellow patches on the upper leaf surface",
+      "Olive-green to brown velvety mould on the corresponding underside",
+      "Leaves curl, brown and drop in severe cases"
+    ],
+    "management": [
+      "Increase ventilation and reduce humidity in tunnels and greenhouses",
+      "Space and prune plants to improve airflow",
+      "Water at the base and avoid wetting foliage",
+      "Use labelled fungicides where the disease recurs"
+    ],
+    "sources": [
+      {
+        "title": "Tomato leaf mold",
+        "publisher": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/agriculture/specialty-crops/vegetable-farming/disease-management/tomato-leaf-mold"
+      }
+    ]
+  },
+  {
+    "id": "tomato_septoria_leaf_spot",
+    "crop": "Tomato",
+    "class_name": "Tomato___Septoria_leaf_spot",
+    "title": "Tomato Septoria leaf spot",
+    "category": "fungal",
+    "agent": "Septoria lycopersici",
+    "overview": "A splash-dispersed leaf spot that starts on lower leaves after wet weather and causes steady defoliation through the season.",
+    "symptoms": [
+      "Many small circular spots with grey centres and dark margins",
+      "Tiny black specks (spore bodies) visible inside older spots",
+      "Lower leaves yellow and drop, exposing fruit to sunscald"
+    ],
+    "management": [
+      "Rotate away from tomato and remove crop debris",
+      "Mulch to limit soil splash and stake plants",
+      "Remove infected lower leaves early",
+      "Apply labelled fungicides preventively during wet periods"
+    ],
+    "sources": [
+      {
+        "title": "Tomato Septoria Leaf Spot",
+        "publisher": "UConn Integrated Pest Management",
+        "url": "https://ipm.cahnr.uconn.edu/tomato-septoria/"
+      }
+    ]
+  },
+  {
+    "id": "tomato_spider_mites_two_spotted_spider_mite",
+    "crop": "Tomato",
+    "class_name": "Tomato___Spider_mites Two-spotted_spider_mite",
+    "title": "Tomato two-spotted spider mite",
+    "category": "pest",
+    "agent": "Tetranychus urticae (two-spotted spider mite)",
+    "overview": "A sap-feeding mite, not a pathogen; populations build in hot, dry conditions and can defoliate plants quickly.",
+    "symptoms": [
+      "Fine pale speckling or stippling on the upper leaf surface",
+      "Bronzing or yellowing of leaves, often starting near veins",
+      "Fine webbing on leaf undersides in heavy infestations"
+    ],
+    "management": [
+      "Check leaf undersides regularly, especially in hot dry spells",
+      "Keep plants adequately watered; drought stress favours mites",
+      "Conserve or release predatory mites where compatible",
+      "Use labelled miticides if thresholds are exceeded, rotating modes of action"
+    ],
+    "sources": [
+      {
+        "title": "Tomato - Spider Mites",
+        "publisher": "UConn Integrated Pest Management",
+        "url": "https://ipm.cahnr.uconn.edu/tomato-spider-mites/"
+      }
+    ]
+  },
+  {
+    "id": "tomato_target_spot",
+    "crop": "Tomato",
+    "class_name": "Tomato___Target_Spot",
+    "title": "Tomato target spot",
+    "category": "fungal",
+    "agent": "Corynespora cassiicola",
+    "overview": "A warm, humid-weather leaf spot that also damages fruit and stems, often appearing after periods of high rainfall.",
+    "symptoms": [
+      "Brown lesions with concentric rings and a yellow halo",
+      "Spots on leaves, stems and fruit",
+      "Premature defoliation in severe epidemics"
+    ],
+    "management": [
+      "Rotate crops and bury or remove residue",
+      "Improve airflow and avoid overhead irrigation",
+      "Apply labelled fungicides when conditions favour disease"
+    ],
+    "sources": [
+      {
+        "title": "Target Spot of Tomato in Florida (PP351)",
+        "publisher": "UF/IFAS Extension",
+        "url": "https://ask.ifas.ufl.edu/publication/PP351"
+      }
+    ]
+  },
+  {
+    "id": "tomato_tomato_yellow_leaf_curl_virus",
+    "crop": "Tomato",
+    "class_name": "Tomato___Tomato_Yellow_Leaf_Curl_Virus",
+    "title": "Tomato yellow leaf curl virus",
+    "category": "viral",
+    "agent": "Tomato yellow leaf curl virus (transmitted by whitefly)",
+    "overview": "A whitefly-transmitted virus with no cure; control depends on managing the vector and preventing introduction.",
+    "symptoms": [
+      "Upward curling and cupping of young leaves",
+      "Yellowing of leaf margins and interveinal tissue",
+      "Stunted plants with few, small fruit"
+    ],
+    "management": [
+      "Use virus-free transplants and resistant varieties where available",
+      "Control whiteflies with screening, yellow sticky traps and recommended insecticides",
+      "Remove and destroy infected plants",
+      "Keep weed hosts around the crop under control"
+    ],
+    "sources": [
+      {
+        "title": "Tomato Yellow Leaf Curl Virus",
+        "publisher": "NC State Extension",
+        "url": "https://content.ces.ncsu.edu/tomato-yellow-leaf-curl-virus"
+      }
+    ]
+  },
+  {
+    "id": "tomato_tomato_mosaic_virus",
+    "crop": "Tomato",
+    "class_name": "Tomato___Tomato_mosaic_virus",
+    "title": "Tomato mosaic virus (tobacco mosaic virus)",
+    "category": "viral",
+    "agent": "Tobacco mosaic virus",
+    "overview": "A highly stable virus spread mainly by handling and contaminated tools and seed; it has no cure and persists in debris and on surfaces.",
+    "symptoms": [
+      "Light and dark green mosaic mottling of leaves",
+      "Leaf distortion, narrowing or 'fern-leaf' growth",
+      "Stunted plants with uneven ripening"
+    ],
+    "management": [
+      "Use certified virus-free seed and resistant varieties",
+      "Wash hands and disinfect tools; do not smoke or handle tobacco near plants",
+      "Remove and destroy infected plants",
+      "Avoid saving seed from affected crops"
+    ],
+    "sources": [
+      {
+        "title": "Tobacco Mosaic / Tomato / Agriculture: Pest Management Guidelines",
+        "publisher": "UC IPM",
+        "url": "https://ipm.ucanr.edu/agriculture/tomato/tobacco-mosaic/"
+      }
+    ]
+  }
+]

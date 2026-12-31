@@ -1,0 +1,87 @@
+[
+  {
+    "id": "apple_apple_scab",
+    "crop": "Apple",
+    "class_name": "Apple___Apple_scab",
+    "title": "Apple scab",
+    "category": "fungal",
+    "agent": "Venturia inaequalis",
+    "overview": "A common apple disease of cool, wet spring weather that damages leaves and fruit and can reduce yield in wet seasons.",
+    "symptoms": [
+      "Olive-green to black velvety spots on leaves, often near the veins",
+      "Spots later turn brown and the surrounding leaf tissue yellows",
+      "Dark, scabby, corky lesions on fruit that may crack"
+    ],
+    "management": [
+      "Choose scab-resistant cultivars where available",
+      "Rake up and destroy fallen leaves to reduce overwintering inoculum",
+      "Prune to open the canopy so leaves dry faster",
+      "Apply protectant fungicides on a program timed to wet spring weather, following the label"
+    ],
+    "sources": [
+      {
+        "title": "Apple Scab Fruit Fact Sheet",
+        "publisher": "Cornell IPM Fact Sheet",
+        "url": "https://cals.cornell.edu/integrated-pest-management/outreach-education/fact-sheets/apple-scab-fruit-fact-sheet"
+      },
+      {
+        "title": "Apple scab of apples and crabapples",
+        "publisher": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/plant-diseases/apple-scab"
+      }
+    ]
+  },
+  {
+    "id": "apple_black_rot",
+    "crop": "Apple",
+    "class_name": "Apple___Black_rot",
+    "title": "Apple black rot",
+    "category": "fungal",
+    "agent": "Botryosphaeria obtusa",
+    "overview": "A fruit-rot and canker disease that also causes distinctive leaf spots; it is favoured by warm, wet weather and winter-injured wood.",
+    "symptoms": [
+      "Small purple-brown 'frogeye' leaf spots with lighter centres",
+      "Firm brown fruit rot, often with concentric rings and black specks",
+      "Sunken bark cankers and dieback on branches"
+    ],
+    "management": [
+      "Remove mummified fruit and dead wood from the tree and the ground",
+      "Prune out cankers during dry weather, disinfecting tools between cuts",
+      "Maintain tree vigour; avoid wounding and winter injury",
+      "Use labelled fungicides during the growing season where the disease is established"
+    ],
+    "sources": [
+      {
+        "title": "Pome Fruit Disease - Black Rot and Frogeye Leaf Spot",
+        "publisher": "Penn State Extension",
+        "url": "https://extension.psu.edu/pome-fruit-disease-black-rot-and-frogeye-leaf-spot"
+      }
+    ]
+  },
+  {
+    "id": "apple_cedar_apple_rust",
+    "crop": "Apple",
+    "class_name": "Apple___Cedar_apple_rust",
+    "title": "Cedar apple rust",
+    "category": "fungal",
+    "agent": "Gymnosporangium juniperi-virginianae",
+    "overview": "A rust that needs both apple and a juniper/cedar host to complete its life cycle, so disease pressure depends on nearby evergreens.",
+    "symptoms": [
+      "Bright yellow-orange spots on the upper leaf surface in spring",
+      "Raised orange lesions with tube-like structures on the leaf underside",
+      "Spotting and deformation of fruit in severe cases"
+    ],
+    "management": [
+      "Where practical, remove nearby juniper/cedar hosts within a few hundred metres",
+      "Plant rust-resistant apple cultivars",
+      "Apply protectant fungicides during the spring infection window if pressure is high"
+    ],
+    "sources": [
+      {
+        "title": "Cedar Apple Rust",
+        "publisher": "NC State Extension",
+        "url": "https://content.ces.ncsu.edu/cedar-apple-rusts"
+      }
+    ]
+  }
+]

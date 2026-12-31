@@ -1,0 +1,29 @@
+[
+  {
+    "id": "strawberry_leaf_scorch",
+    "crop": "Strawberry",
+    "class_name": "Strawberry___Leaf_scorch",
+    "title": "Strawberry leaf scorch",
+    "category": "fungal",
+    "agent": "Diplocarpon earlianum",
+    "overview": "A leaf-spot disease that builds up in warm, wet weather and reduces vigour when extensive spotting causes early leaf death.",
+    "symptoms": [
+      "Small purple to dark-red spots that enlarge and merge",
+      "Leaf margins and tips dry and look scorched",
+      "Severely affected leaves turn brown and die"
+    ],
+    "management": [
+      "Renovate plantings and remove old infected leaves",
+      "Improve airflow and avoid overhead irrigation",
+      "Rotate beds and use clean transplants",
+      "Apply labelled fungicides during wet periods where the disease recurs"
+    ],
+    "sources": [
+      {
+        "title": "Leaf Scorch of Strawberries / Home and Landscape",
+        "publisher": "UC IPM",
+        "url": "https://ipm.ucanr.edu/home-and-landscape/leaf-scorch-of-strawberries/"
+      }
+    ]
+  }
+]

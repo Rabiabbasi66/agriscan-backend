@@ -1,0 +1,85 @@
+[
+  {
+    "id": "grape_black_rot",
+    "crop": "Grape",
+    "class_name": "Grape___Black_rot",
+    "title": "Grape black rot",
+    "category": "fungal",
+    "agent": "Guignardia bidwellii",
+    "overview": "A disease of warm, wet growing seasons that attacks leaves and destroys fruit; mummified berries carry the fungus over winter.",
+    "symptoms": [
+      "Tan leaf spots with dark brown margins and tiny black dots in the centre",
+      "Berries soften, turn brown-black and shrivel into hard mummies",
+      "Black lesions on shoots and tendrils"
+    ],
+    "management": [
+      "Remove and destroy mummified berries and infected canes",
+      "Keep the canopy open and weed-free to speed drying",
+      "Apply labelled fungicides from early shoot growth through fruit set in wet seasons"
+    ],
+    "sources": [
+      {
+        "title": "Grape Disease - Black Rot",
+        "publisher": "Penn State Extension",
+        "url": "https://extension.psu.edu/grape-disease-black-rot"
+      }
+    ]
+  },
+  {
+    "id": "grape_esca_black_measles",
+    "crop": "Grape",
+    "class_name": "Grape___Esca_(Black_Measles)",
+    "title": "Grape esca (black measles)",
+    "category": "fungal",
+    "agent": "A complex of wood-infecting fungi (e.g. Phaeomoniella, Phaeoacremonium)",
+    "overview": "A trunk-disease complex of mature vines that plugs water-conducting tissue and causes sudden leaf scorch; it develops over years and has no curative treatment.",
+    "symptoms": [
+      "Interveinal yellowing or reddening in stripes ('tiger stripes')",
+      "Sudden leaf scorch and dieback of shoots or whole arms",
+      "Dark streaking in the wood and small dark spots on berries"
+    ],
+    "management": [
+      "Use clean, certified planting material",
+      "Prune late in dry weather and seal large cuts",
+      "Remove severely affected vines and avoid reusing contaminated pruning tools"
+    ],
+    "sources": [
+      {
+        "title": "Esca (Black Measles) / Grape / Agriculture: Pest Management Guidelines",
+        "publisher": "UC IPM",
+        "url": "https://ipm.ucanr.edu/agriculture/grape/esca-black-measles/"
+      }
+    ]
+  },
+  {
+    "id": "grape_leaf_blight_isariopsis_leaf_spot",
+    "crop": "Grape",
+    "class_name": "Grape___Leaf_blight_(Isariopsis_Leaf_Spot)",
+    "title": "Grape leaf blight (Isariopsis leaf spot)",
+    "category": "fungal",
+    "agent": "Pseudocercospora (Isariopsis) clavispora",
+    "overview": "A late-season leaf spot of humid climates that can cause premature defoliation and weaken vines over successive years.",
+    "symptoms": [
+      "Irregular brown lesions, often angular and limited by veins",
+      "Lesions may have a darker margin with a lighter centre",
+      "Severe spotting leads to early leaf drop"
+    ],
+    "management": [
+      "Improve canopy airflow and avoid overhead irrigation",
+      "Remove infected leaf litter after harvest",
+      "Use labelled fungicides where the disease recurs each season"
+    ],
+    "sources": [
+      {
+        "title": "Grapevine Leaf Blight / Grape / Agriculture: Pest Management Guidelines",
+        "publisher": "UC IPM",
+        "url": "https://ipm.ucanr.edu/agriculture/grape/grapevine-leaf-blight/"
+      },
+      {
+        "title": "Diseases of Grape (common names and pathogens)",
+        "publisher": "American Phytopathological Society (APSnet)",
+        "url": "https://www.apsnet.org/edcenter/resources/commonnames/Pages/Grape.aspx"
+      }
+    ]
+  }
+]

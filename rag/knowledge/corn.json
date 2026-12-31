@@ -1,0 +1,81 @@
+[
+  {
+    "id": "corn_maize_cercospora_leaf_spot_gray_leaf_spot",
+    "crop": "Corn (maize)",
+    "class_name": "Corn_(maize)___Cercospora_leaf_spot Gray_leaf_spot",
+    "title": "Corn gray leaf spot (Cercospora leaf spot)",
+    "category": "fungal",
+    "agent": "Cercospora zeae-maydis",
+    "overview": "A residue-borne leaf spot that becomes important where corn follows corn and summers are humid; it reduces photosynthetic area late in the season.",
+    "symptoms": [
+      "Long, narrow rectangular lesions with straight edges between veins",
+      "Lesions start tan to grey-green and mature to grey or tan",
+      "Heavy infection can blight whole leaves before grain fill"
+    ],
+    "management": [
+      "Rotate away from corn for one to two years",
+      "Use tillage or residue management to reduce surface inoculum",
+      "Plant hybrids with good grey-leaf-spot tolerance",
+      "Fungicide application is most useful when lesions appear before tasselling; follow local guidance"
+    ],
+    "sources": [
+      {
+        "title": "Gray Leaf Spot of Corn",
+        "publisher": "Crop Protection Network",
+        "url": "https://cropprotectionnetwork.org/encyclopedia/gray-leaf-spot-of-corn"
+      }
+    ]
+  },
+  {
+    "id": "corn_maize_common_rust",
+    "crop": "Corn (maize)",
+    "class_name": "Corn_(maize)___Common_rust_",
+    "title": "Corn common rust",
+    "category": "fungal",
+    "agent": "Puccinia sorghi",
+    "overview": "A rust spread by wind-borne spores that is favoured by cool, humid conditions and usually appears on leaves before tasselling.",
+    "symptoms": [
+      "Small reddish-brown pustules on both leaf surfaces",
+      "Pustules rupture the leaf surface and release powdery spores",
+      "Severe infections yellow and dry the leaf early"
+    ],
+    "management": [
+      "Plant rust-tolerant hybrids",
+      "Avoid very late planting where rust arrives early in the season",
+      "Fungicides are rarely economic unless infection starts early on susceptible hybrids"
+    ],
+    "sources": [
+      {
+        "title": "Common Rust of Sweet Corn",
+        "publisher": "Cornell Vegetables",
+        "url": "https://www.vegetables.cornell.edu/pest-management/disease-factsheets/common-rust-of-sweet-corn/"
+      }
+    ]
+  },
+  {
+    "id": "corn_maize_northern_leaf_blight",
+    "crop": "Corn (maize)",
+    "class_name": "Corn_(maize)___Northern_Leaf_Blight",
+    "title": "Corn northern leaf blight",
+    "category": "fungal",
+    "agent": "Exserohilum turcicum",
+    "overview": "A residue-borne blight that spreads in moderate temperatures with long dew periods and can cause substantial leaf loss on susceptible hybrids.",
+    "symptoms": [
+      "Long, cigar-shaped grey-green to tan lesions",
+      "Lesions enlarge and merge, blighting large leaf areas",
+      "Damage often starts on lower leaves and moves upward"
+    ],
+    "management": [
+      "Rotate crops and manage residue",
+      "Choose hybrids with northern-leaf-blight resistance",
+      "Apply fungicides when lesions appear before or around tasselling on susceptible hybrids"
+    ],
+    "sources": [
+      {
+        "title": "Northern corn leaf blight",
+        "publisher": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/agriculture/crop-production/corn/northern-corn-leaf-blight"
+      }
+    ]
+  }
+]

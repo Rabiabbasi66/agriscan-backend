@@ -1,0 +1,266 @@
+[
+  {
+    "id": "healthy_apple",
+    "crop": "Apple",
+    "class_name": "Apple___healthy",
+    "title": "Apple: healthy plant care",
+    "category": "healthy",
+    "agent": null,
+    "overview": "The classifier's best match for this image is the healthy class for apple. That class means no disease symptom from the training set is represented. A healthy result is not a guarantee that the plant is free of problems.",
+    "care": [
+      "Scout trees from bud break through summer, especially after rain; remove fallen leaves and mummified fruit",
+      "Prune to keep the canopy open so leaves dry quickly",
+      "Water at the base and avoid wetting foliage where possible",
+      "Photograph any new spots or discolouration and scan again for a second opinion"
+    ],
+    "sources": [
+      {
+        "title": "Growing apples in the home garden",
+        "publisher": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/node/4166"
+      }
+    ]
+  },
+  {
+    "id": "healthy_blueberry",
+    "crop": "Blueberry",
+    "class_name": "Blueberry___healthy",
+    "title": "Blueberry: healthy plant care",
+    "category": "healthy",
+    "agent": null,
+    "overview": "The classifier's best match for this image is the healthy class for blueberry. That class means no disease symptom from the training set is represented. A healthy result is not a guarantee that the plant is free of problems.",
+    "care": [
+      "Grow in acidic, well-drained soil with full sun and steady moisture",
+      "Mulch to keep the shallow roots moist and to limit soil splash",
+      "Prune old canes to keep the bush open and productive",
+      "Check leaves for spots or yellowing and scan again if symptoms appear"
+    ],
+    "sources": [
+      {
+        "title": "Growing blueberries in the home garden",
+        "publisher": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/fruit/growing-blueberries-home-garden"
+      }
+    ]
+  },
+  {
+    "id": "healthy_cherry_including_sour",
+    "crop": "Cherry",
+    "class_name": "Cherry_(including_sour)___healthy",
+    "title": "Cherry (including sour): healthy plant care",
+    "category": "healthy",
+    "agent": null,
+    "overview": "The classifier's best match for this image is the healthy class for cherry (including sour). That class means no disease symptom from the training set is represented. A healthy result is not a guarantee that the plant is free of problems.",
+    "care": [
+      "Site trees in full sun with good air drainage",
+      "Prune in dry weather and remove dead or diseased wood",
+      "Keep the orchard floor clear of fallen fruit and leaves",
+      "Watch young leaves for mildew or shot-hole spots and scan again if they appear"
+    ],
+    "sources": [
+      {
+        "title": "Growing stone fruits in the home garden",
+        "publisher": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/fruit/growing-stone-fruits-home-garden"
+      }
+    ]
+  },
+  {
+    "id": "healthy_corn_maize",
+    "crop": "Corn (maize)",
+    "class_name": "Corn_(maize)___healthy",
+    "title": "Corn (maize): healthy plant care",
+    "category": "healthy",
+    "agent": null,
+    "overview": "The classifier's best match for this image is the healthy class for corn (maize). That class means no disease symptom from the training set is represented. A healthy result is not a guarantee that the plant is free of problems.",
+    "care": [
+      "Rotate away from corn and manage crop residue to reduce leaf blights",
+      "Choose hybrids with resistance to common leaf blights where available",
+      "Scout lower leaves from rapid growth onward for new lesions",
+      "Photograph any new lesions and scan again for a second opinion"
+    ],
+    "sources": [
+      {
+        "title": "Growing sweet corn in home gardens",
+        "publisher": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/vegetables/growing-sweet-corn"
+      }
+    ]
+  },
+  {
+    "id": "healthy_grape",
+    "crop": "Grape",
+    "class_name": "Grape___healthy",
+    "title": "Grape: healthy plant care",
+    "category": "healthy",
+    "agent": null,
+    "overview": "The classifier's best match for this image is the healthy class for grape. That class means no disease symptom from the training set is represented. A healthy result is not a guarantee that the plant is free of problems.",
+    "care": [
+      "Keep the canopy open by training and pruning vines for airflow",
+      "Remove mummified fruit, infected canes and leaf litter",
+      "Avoid overhead irrigation and work among vines only when foliage is dry",
+      "Check leaves and fruit regularly and scan again if new symptoms appear"
+    ],
+    "sources": [
+      {
+        "title": "Growing grapes in the home garden",
+        "publisher": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/garden-and-home/yard-and-garden/gardening-in-minnesota/growing-grapes-in-the-home-garden"
+      }
+    ]
+  },
+  {
+    "id": "healthy_peach",
+    "crop": "Peach",
+    "class_name": "Peach___healthy",
+    "title": "Peach: healthy plant care",
+    "category": "healthy",
+    "agent": null,
+    "overview": "The classifier's best match for this image is the healthy class for peach. That class means no disease symptom from the training set is represented. A healthy result is not a guarantee that the plant is free of problems.",
+    "care": [
+      "Plant on a site with good air drainage and full sun",
+      "Prune to keep the canopy open and remove dead wood",
+      "Avoid overhead irrigation and handling wet foliage",
+      "Watch leaves and fruit for spots or gumming and scan again if they appear"
+    ],
+    "sources": [
+      {
+        "title": "Growing stone fruits in the home garden",
+        "publisher": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/fruit/growing-stone-fruits-home-garden"
+      }
+    ]
+  },
+  {
+    "id": "healthy_pepper_bell",
+    "crop": "Pepper (bell)",
+    "class_name": "Pepper,_bell___healthy",
+    "title": "Pepper (bell): healthy plant care",
+    "category": "healthy",
+    "agent": null,
+    "overview": "The classifier's best match for this image is the healthy class for pepper (bell). That class means no disease symptom from the training set is represented. A healthy result is not a guarantee that the plant is free of problems.",
+    "care": [
+      "Rotate away from peppers, tomatoes and other solanaceous crops",
+      "Use certified seed and transplants and avoid overhead irrigation",
+      "Mulch to reduce soil splash onto lower leaves",
+      "Scan again if new spots, yellowing or wilting appear"
+    ],
+    "sources": [
+      {
+        "title": "Growing peppers in home gardens",
+        "publisher": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/garden-and-home/yard-and-garden/gardening-in-minnesota/growing-peppers"
+      }
+    ]
+  },
+  {
+    "id": "healthy_potato",
+    "crop": "Potato",
+    "class_name": "Potato___healthy",
+    "title": "Potato: healthy plant care",
+    "category": "healthy",
+    "agent": null,
+    "overview": "The classifier's best match for this image is the healthy class for potato. That class means no disease symptom from the training set is represented. A healthy result is not a guarantee that the plant is free of problems.",
+    "care": [
+      "Use certified seed potatoes and rotate away from potatoes and tomatoes",
+      "Hill soil around stems and keep plants well watered but not waterlogged",
+      "Scout lower leaves for spots from early growth and remove badly affected foliage",
+      "Scan again if new lesions appear, especially after cool wet weather"
+    ],
+    "sources": [
+      {
+        "title": "Growing potatoes in home gardens",
+        "publisher": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/garden-and-home/yard-and-garden/gardening-minnesota/growing-potatoes"
+      }
+    ]
+  },
+  {
+    "id": "healthy_raspberry",
+    "crop": "Raspberry",
+    "class_name": "Raspberry___healthy",
+    "title": "Raspberry: healthy plant care",
+    "category": "healthy",
+    "agent": null,
+    "overview": "The classifier's best match for this image is the healthy class for raspberry. That class means no disease symptom from the training set is represented. A healthy result is not a guarantee that the plant is free of problems.",
+    "care": [
+      "Plant in full sun with well-drained soil and good airflow",
+      "Prune and trellis canes to keep the row open",
+      "Remove old canes and fallen leaves after harvest",
+      "Check leaves for spots or yellowing and scan again if symptoms appear"
+    ],
+    "sources": [
+      {
+        "title": "Raspberry diseases",
+        "publisher": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/node/80686"
+      }
+    ]
+  },
+  {
+    "id": "healthy_soybean",
+    "crop": "Soybean",
+    "class_name": "Soybean___healthy",
+    "title": "Soybean: healthy plant care",
+    "category": "healthy",
+    "agent": null,
+    "overview": "The classifier's best match for this image is the healthy class for soybean. That class means no disease symptom from the training set is represented. A healthy result is not a guarantee that the plant is free of problems.",
+    "care": [
+      "Rotate crops and choose varieties suited to your region",
+      "Scout leaves from flowering onward for spots, yellowing or mottling",
+      "Keep field edges and weed hosts under control",
+      "Photograph any new symptoms and scan again for a second opinion"
+    ],
+    "sources": [
+      {
+        "title": "Growing soybean in Minnesota",
+        "publisher": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/agriculture/crop-production/soybean"
+      }
+    ]
+  },
+  {
+    "id": "healthy_strawberry",
+    "crop": "Strawberry",
+    "class_name": "Strawberry___healthy",
+    "title": "Strawberry: healthy plant care",
+    "category": "healthy",
+    "agent": null,
+    "overview": "The classifier's best match for this image is the healthy class for strawberry. That class means no disease symptom from the training set is represented. A healthy result is not a guarantee that the plant is free of problems.",
+    "care": [
+      "Use clean transplants and rotate beds",
+      "Renovate beds after harvest and remove old infected leaves",
+      "Keep plants spaced, avoid overhead watering and keep fruit off the soil with mulch",
+      "Scan again if new leaf spots or scorched margins appear"
+    ],
+    "sources": [
+      {
+        "title": "Growing strawberries in the home garden",
+        "publisher": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/gardening-minnesota/growing-strawberries-home-garden"
+      }
+    ]
+  },
+  {
+    "id": "healthy_tomato",
+    "crop": "Tomato",
+    "class_name": "Tomato___healthy",
+    "title": "Tomato: healthy plant care",
+    "category": "healthy",
+    "agent": null,
+    "overview": "The classifier's best match for this image is the healthy class for tomato. That class means no disease symptom from the training set is represented. A healthy result is not a guarantee that the plant is free of problems.",
+    "care": [
+      "Rotate away from tomatoes, peppers and potatoes for two to three years",
+      "Mulch and stake or cage plants to keep leaves off the soil and improve airflow",
+      "Water at the base in the morning and avoid wetting foliage",
+      "Scout older leaves first and scan again if new spots, yellowing or curling appear"
+    ],
+    "sources": [
+      {
+        "title": "Growing tomatoes in home gardens",
+        "publisher": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/garden-and-home/yard-and-garden/gardening-minnesota/growing-tomatoes"
+      }
+    ]
+  }
+]

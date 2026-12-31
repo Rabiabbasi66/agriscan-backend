@@ -1,0 +1,29 @@
+[
+  {
+    "id": "pepper_bell_bacterial_spot",
+    "crop": "Pepper (bell)",
+    "class_name": "Pepper,_bell___Bacterial_spot",
+    "title": "Bell pepper bacterial spot",
+    "category": "bacterial",
+    "agent": "Xanthomonas spp. (e.g. X. euvesicatoria)",
+    "overview": "A seed- and debris-borne bacterial disease that spreads in warm, wet weather and defoliates plants, exposing fruit to sunscald.",
+    "symptoms": [
+      "Small water-soaked spots that turn brown with yellow halos",
+      "Spots on leaves, stems and fruit; leaves may drop early",
+      "Raised, scabby lesions on fruit"
+    ],
+    "management": [
+      "Use certified pathogen-free seed and transplants",
+      "Rotate away from peppers and tomatoes for at least two years",
+      "Avoid overhead irrigation and handling wet plants",
+      "Copper-based sprays may slow spread when started early; follow local guidance"
+    ],
+    "sources": [
+      {
+        "title": "Bacterial spot of tomato and pepper",
+        "publisher": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/agriculture/specialty-crops/vegetable-farming/disease-and-insect-management/bacterial-spot-of-tomato-and-pepper"
+      }
+    ]
+  }
+]

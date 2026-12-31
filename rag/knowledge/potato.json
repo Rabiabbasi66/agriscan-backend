@@ -1,0 +1,55 @@
+[
+  {
+    "id": "potato_early_blight",
+    "crop": "Potato",
+    "class_name": "Potato___Early_blight",
+    "title": "Potato early blight",
+    "category": "fungal",
+    "agent": "Alternaria solani",
+    "overview": "A common disease of ageing potato foliage that starts on lower leaves and can reduce tuber bulking when it defoliates plants early.",
+    "symptoms": [
+      "Dark brown spots with concentric rings ('target' pattern)",
+      "Yellowing around lesions, usually on older lower leaves first",
+      "Lesions merge and the leaf dries and drops"
+    ],
+    "management": [
+      "Rotate away from potato and tomato for two to three years",
+      "Maintain balanced nutrition and adequate irrigation to limit plant stress",
+      "Apply labelled fungicides once lesions are found on lower leaves"
+    ],
+    "sources": [
+      {
+        "title": "Early blight in tomato and potato",
+        "publisher": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/agriculture/specialty-crops/vegetable-farming/disease-management/early-blight-in-tomato-and-potato"
+      }
+    ]
+  },
+  {
+    "id": "potato_late_blight",
+    "crop": "Potato",
+    "class_name": "Potato___Late_blight",
+    "title": "Potato late blight",
+    "category": "oomycete",
+    "agent": "Phytophthora infestans",
+    "overview": "A destructive, fast-moving disease of cool, wet weather that can destroy foliage within days and rot tubers; historically the cause of the Irish potato famine.",
+    "symptoms": [
+      "Water-soaked, grey-green lesions that enlarge quickly",
+      "A white fuzzy mould on the leaf underside in humid conditions",
+      "Whole plants collapse and tubers develop reddish-brown rot"
+    ],
+    "management": [
+      "Plant certified seed and resistant varieties where available",
+      "Destroy cull piles and volunteer plants that harbour the pathogen",
+      "Apply protectant fungicides before extended wet periods; follow regional blight warnings",
+      "Harvest in dry conditions and avoid tuber wounding"
+    ],
+    "sources": [
+      {
+        "title": "Late blight of tomato and potato",
+        "publisher": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/agriculture/specialty-crops/vegetable-farming/disease-management/late-blight"
+      }
+    ]
+  }
+]
