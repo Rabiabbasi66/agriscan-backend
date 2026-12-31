@@ -62,7 +62,12 @@ async def chat(
             prediction=prediction,
         )
     except ChatUnavailableError as exc:
-        raise HTTPException(503, str(exc) or "Disease Advisor is temporarily unavailable.")
+        headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after else None
+        raise HTTPException(
+            status_code=exc.status_code,
+            detail=str(exc) or "Disease Advisor is temporarily unavailable.",
+            headers=headers,
+        )
 
     return ChatResponse(
         answer=result["answer"],

@@ -36,7 +36,23 @@ MAX_SOURCES = 6
 
 
 class ChatUnavailableError(RuntimeError):
-    """The advisor cannot answer right now (retrieval or model failure)."""
+    """The advisor cannot answer right now (retrieval or model failure).
+
+    status_code and retry_after let the route return a friendly JSON error.
+    """
+
+    def __init__(self, message: str, *, status_code: int = 503, retry_after: int | None = None):
+        super().__init__(message)
+        self.status_code = status_code
+        self.retry_after = retry_after
+
+
+QUOTA_MESSAGE = (
+    "The Disease Advisor has reached its request limit for now. "
+    "Please try again later."
+)
+BUSY_MESSAGE = "The Disease Advisor is busy right now. Please try again in a minute."
+RETRIEVAL_MESSAGE = "Disease Advisor is temporarily unavailable. Please try again shortly."
 
 
 SYSTEM_PROMPT = """You are the Disease Advisor in AgriScan 3D, a crop leaf scanning app.
@@ -234,7 +250,7 @@ async def retrieve_chunks(
         return await db[KB_COLLECTION].aggregate(pipeline).to_list(length=top_k)
     except Exception as exc:  # noqa: BLE001 - PyMongo errors vary by server
         logger.error("chat retrieval failed: %s", type(exc).__name__)
-        raise ChatUnavailableError("Disease Advisor is temporarily unavailable.") from exc
+        raise ChatUnavailableError(RETRIEVAL_MESSAGE) from exc
 
 
 def collect_sources(chunks: list[dict]) -> list[dict]:
@@ -288,7 +304,7 @@ async def answer_question(
         )
     except EmbeddingError as exc:
         logger.error("chat embedding failed: %s", exc)
-        raise ChatUnavailableError("Disease Advisor is temporarily unavailable.") from exc
+        raise ChatUnavailableError(RETRIEVAL_MESSAGE) from exc
 
     chunks = await retrieve_chunks(
         db,
@@ -307,12 +323,16 @@ async def answer_question(
             system_instruction=SYSTEM_PROMPT,
             contents=contents,
             api_key=app_settings.LLM_API_KEY,
-            model=app_settings.LLM_MODEL,
+            models=app_settings.llm_models,
             timeout=app_settings.LLM_TIMEOUT_SECONDS,
         )
     except LLMError as exc:
-        logger.error("chat generation failed: %s", exc)
-        raise ChatUnavailableError("Disease Advisor is temporarily unavailable.") from exc
+        logger.error("chat generation failed: kind=%s (models tried=%d)", exc.kind, len(app_settings.llm_models))
+        if exc.kind == "quota":
+            raise ChatUnavailableError(
+                QUOTA_MESSAGE, status_code=429, retry_after=exc.retry_after
+            ) from exc
+        raise ChatUnavailableError(BUSY_MESSAGE, status_code=503) from exc
 
     sources = collect_sources(chunks)
     answer = _safe_answer(answer)

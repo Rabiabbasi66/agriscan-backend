@@ -181,7 +181,21 @@ class Settings(BaseSettings):
     LLM_PROVIDER: str = "gemini"
     LLM_API_KEY: str = ""
     LLM_MODEL: str = "gemini-3.8-flash"
+    # Optional fallback model(s), comma-separated. They are tried in order when
+    # LLM_MODEL has no quota left (429) or is unavailable (503).
+    LLM_FALLBACK_MODEL: str = ""
     LLM_TIMEOUT_SECONDS: float = 40.0
+
+    @property
+    def llm_models(self) -> List[str]:
+        """Ordered model list to try: LLM_MODEL, then LLM_FALLBACK_MODEL items."""
+        candidates = [self.LLM_MODEL] + str(self.LLM_FALLBACK_MODEL or "").split(",")
+        models: List[str] = []
+        for name in candidates:
+            name = name.strip()
+            if name and name not in models:
+                models.append(name)
+        return models
     # Embedding model used for the kb_chunks collection. Changing the model or
     # the dimension needs a re-ingest and a matching Atlas vector index.
     EMBEDDING_MODEL: str = "gemini-embedding-001"
