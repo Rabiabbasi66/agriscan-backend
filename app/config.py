@@ -175,6 +175,26 @@ class Settings(BaseSettings):
     SMTP_USER: str = ""
     SMTP_PASSWORD: str = ""
 
+    # ── RAG Disease Advisor (chat) ───────────────────────────────────────
+    # The LLM and the embedding model share one Gemini API key. The key is
+    # read from the environment only; never commit it or log it.
+    LLM_PROVIDER: str = "gemini"
+    LLM_API_KEY: str = ""
+    LLM_MODEL: str = "gemini-3.8-flash"
+    LLM_TIMEOUT_SECONDS: float = 30.0
+    # Embedding model used for the kb_chunks collection. Changing the model or
+    # the dimension needs a re-ingest and a matching Atlas vector index.
+    EMBEDDING_MODEL: str = "gemini-embedding-001"
+    EMBEDDING_DIM: int = 768
+    # Atlas Vector Search index name on kb_chunks (created by rag/create_index.py)
+    RAG_VECTOR_INDEX: str = "vector_index"
+    # How many knowledge chunks to give the model per answer
+    RAG_TOP_K: int = 4
+    # Chat request limits
+    CHAT_MAX_MESSAGE_CHARS: int = 1000
+    CHAT_MAX_HISTORY_TURNS: int = 6
+    CHAT_RATE_LIMIT: int = 10
+
     # Uvicorn
     HOST: str = "0.0.0.0"
     PORT: int = 8000

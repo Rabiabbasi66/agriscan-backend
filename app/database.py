@@ -168,6 +168,12 @@ class Database:
     def predictions(self):
         return self.database.predictions
 
+    @property
+    def kb_chunks(self):
+        """RAG knowledge-base chunks (read-only for the API; filled by
+        rag/ingest.py, indexed by rag/create_index.py)."""
+        return self.database.kb_chunks
+
 
 db = Database()
 
