@@ -5,6 +5,11 @@ Secrets: modal secret create agriscan-secrets \
              MONGODB_URI=... JWT_SECRET_KEY=... \
              ALLOWED_ORIGINS=... ENV=production \
              TRUSTED_PROXY_HOPS=0   # Keep 0 unless Modal edge XFF behavior is confirmed
+
+Disease Advisor (RAG chat) needs these in the same secret:
+             LLM_PROVIDER=gemini LLM_API_KEY=... LLM_MODEL=... \
+             LLM_FALLBACK_MODEL=... CHAT_RATE_LIMIT=10 \
+             CHAT_MAX_MESSAGE_CHARS=1000
 """
 import modal
 
@@ -26,6 +31,9 @@ image = (
     # BACKEND_DIR-relative resolution (models/best.pt, yolov8n-cls.pt,
     # models/domain_guard.npz) keeps working unchanged.
     .add_local_dir("app", "/root/app")
+    # rag/ is imported at runtime by the Disease Advisor (embeddings + the
+    # Urdu glossary JSON); without it app.main fails to import.
+    .add_local_dir("rag", "/root/rag")
     .add_local_dir("models", "/root/models")
     .add_local_file("yolov8n-cls.pt", "/root/yolov8n-cls.pt")
 )
