@@ -12,8 +12,22 @@ Disease Advisor (RAG chat) needs these in the same secret:
              CHAT_MAX_MESSAGE_CHARS=1000
 """
 import os
+import re
 
 import modal
+
+
+def _req_pin(name: str) -> str:
+    """Read a `name==X.Y.Z` pin from requirements.txt so the image always
+    matches the declared dependency set (Dependabot bumps stay consistent)."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    with open(os.path.join(here, "requirements.txt"), encoding="utf-8") as fh:
+        for line in fh:
+            m = re.match(rf"^{re.escape(name)}==([^\s#]+)", line.strip())
+            if m:
+                return m.group(1)
+    raise RuntimeError(f"{name} pin not found in requirements.txt")
+
 
 app = modal.App("agriscan-api")
 
@@ -31,8 +45,8 @@ image = (
     modal.Image.debian_slim(python_version="3.11")
     .apt_install("libgl1", "libglib2.0-0", "libgomp1", "gcc", "g++")
     .pip_install(
-        "torch==2.16.0+cpu",
-        "torchvision==0.29.1+cpu",
+        f"torch=={_req_pin('torch')}+cpu",
+        f"torchvision=={_req_pin('torchvision')}+cpu",
         index_url="https://download.pytorch.org/whl/cpu",
     )
     .add_local_file("requirements.txt", "/root/requirements.txt", copy=True)
