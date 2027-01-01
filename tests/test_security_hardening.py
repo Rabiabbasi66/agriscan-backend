@@ -258,21 +258,33 @@ async def test_declared_oversize_predict_413_has_cors_headers():
 async def test_streamed_oversize_predict_returns_413_with_cors():
     """A chunked body with no Content-Length must return 413, not the
     framework's generic 400 parse error, and keep CORS headers."""
-    size = get_settings().MAX_UPLOAD_SIZE + 64 * 1024 + 1
+    size = get_settings().MAX_UPLOAD_SIZE + 128 * 1024
+    boundary = "----testboundary42"
+    head = (
+        f"--{boundary}\r\n"
+        'Content-Disposition: form-data; name="file"; filename="x.png"\r\n'
+        "Content-Type: image/png\r\n\r\n"
+    ).encode("ascii")
+    tail = f"\r\n--{boundary}--\r\n".encode("ascii")
 
     async def body():
+        # Well-formed multipart so the parser keeps consuming the stream
+        # until the body-size middleware trips past its cap; an invalid
+        # body would fail parsing at the first bytes and return a legit 400.
+        yield head
         remaining = size
         while remaining > 0:
             chunk = b"x" * min(1024 * 1024, remaining)
             remaining -= len(chunk)
             yield chunk
+        yield tail
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         resp = await client.post(
             "/api/v1/predict",
             content=body(),
             headers={
-                "Content-Type": "multipart/form-data; boundary=----test",
+                "Content-Type": f"multipart/form-data; boundary={boundary}",
                 "Origin": ALLOWED_ORIGIN,
             },
         )
