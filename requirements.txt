@@ -34,3 +34,4 @@ email-validator==2.3.0
 # that install so pip does not reinstall them (and never pulls CUDA deps).
 torch==2.16.0
 torchvision==0.29.1
+sentry-sdk[fastapi]==3.1.0

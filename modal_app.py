@@ -11,9 +11,19 @@ Disease Advisor (RAG chat) needs these in the same secret:
              LLM_FALLBACK_MODEL=... CHAT_RATE_LIMIT=10 \
              CHAT_MAX_MESSAGE_CHARS=1000
 """
+import os
+
 import modal
 
 app = modal.App("agriscan-api")
+
+# Cold-start control: min_containers=0 (default) scales to zero when idle —
+# cheapest, but the first request after idle pays a ~15 s cold start (image
+# pull + model load). Set MODAL_MIN_CONTAINERS=1 at deploy time to keep one
+# warm container: faster first response, but Modal bills for the whole time
+# it stays warm (~GB-seconds of CPU/memory continuously). Example:
+#   MODAL_MIN_CONTAINERS=1 modal deploy modal_app.py
+_MIN_CONTAINERS = int(os.environ.get("MODAL_MIN_CONTAINERS", "0") or "0")
 
 # Same recipe as the Dockerfile: CPU-only torch first (requirements.txt pins
 # satisfy the +cpu local versions), then the rest of requirements.txt.
@@ -44,7 +54,7 @@ image = (
     secrets=[modal.Secret.from_name("agriscan-secrets")],
     cpu=1,
     memory=2048,
-    min_containers=0,          # scale to zero when idle -> saves free credits
+    min_containers=_MIN_CONTAINERS,  # 0 = scale to zero (cold start ~15 s)
     scaledown_window=300,
     timeout=300,
 )

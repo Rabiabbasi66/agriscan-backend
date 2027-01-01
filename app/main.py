@@ -11,6 +11,7 @@ import json
 import re
 import time
 import logging
+import uuid
 
 from app.config import settings
 from app.database import db
@@ -43,6 +44,10 @@ from starlette.concurrency import run_in_threadpool
 
 setup_logging()
 logger = logging.getLogger(__name__)
+
+# Error monitoring is a no-op unless SENTRY_DSN is configured.
+from app.observability import init_sentry
+init_sentry()
 
 
 @asynccontextmanager
@@ -243,6 +248,35 @@ async def add_process_time_header(request: Request, call_next):
     # forbid browser/proxy caching. Static mounts keep their own defaults.
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    """One structured line per request: id, method, route, status, duration.
+
+    Deliberately excludes query strings, headers and bodies — URLs can carry
+    tokens and bodies carry passwords/chat text. The request id is returned
+    to the client as X-Request-ID so support can correlate with Sentry.
+    """
+    request_id = uuid.uuid4().hex[:12]
+    request.state.request_id = request_id
+    start = time.perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception:
+        logger.exception(
+            'http request_id=%s method=%s path=%s status=500 duration_ms=%.1f',
+            request_id, request.method, request.url.path,
+            (time.perf_counter() - start) * 1000,
+        )
+        raise
+    duration_ms = (time.perf_counter() - start) * 1000
+    response.headers["X-Request-ID"] = request_id
+    logger.info(
+        'http request_id=%s method=%s path=%s status=%d duration_ms=%.1f',
+        request_id, request.method, request.url.path, response.status_code, duration_ms,
+    )
     return response
 
 
