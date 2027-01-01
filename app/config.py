@@ -174,6 +174,17 @@ class Settings(BaseSettings):
     SMTP_PORT: int = 587
     SMTP_USER: str = ""
     SMTP_PASSWORD: str = ""
+    # Sender address shown in outgoing mail (usually the same Gmail account).
+    SMTP_FROM: str = ""
+    # Public frontend origin used to build password-reset links.
+    FRONTEND_BASE_URL: str = "http://localhost:3000"
+    # Minutes a password-reset token stays valid.
+    RESET_TOKEN_TTL_MINUTES: int = 30
+    # Rate limits for the reset flow (per IP / per email, sliding window).
+    FORGOT_PASSWORD_RATE_LIMIT: int = 10
+    FORGOT_PASSWORD_EMAIL_LIMIT: int = 3
+    RESET_PASSWORD_RATE_LIMIT: int = 10
+    PASSWORD_RESET_WINDOW_SECONDS: int = 3600
 
     # ── RAG Disease Advisor (chat) ───────────────────────────────────────
     # The LLM and the embedding model share one Gemini API key. The key is

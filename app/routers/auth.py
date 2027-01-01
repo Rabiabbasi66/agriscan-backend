@@ -1,8 +1,9 @@
 import hashlib
 import hmac
+import secrets
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from starlette.concurrency import run_in_threadpool
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from bson import ObjectId
@@ -25,10 +26,13 @@ from app.schemas.user import (
     UserOut,
     UserUpdate,
     ChangePassword,
+    ForgotPasswordRequest,
+    ResetPasswordRequest,
 )
 from app.schemas.common import DataResponse
-from app.utils.ratelimit import rate_limit
+from app.utils.ratelimit import rate_limit, check_user_rate_limit
 from app.utils.audit import log_audit
+from app.services import email_service
 
 router = APIRouter(
     prefix="/auth",
@@ -558,3 +562,145 @@ async def change_password(
         "success": True,
         "message": "Password changed successfully",
     }
+
+
+# ---------- Password reset (forgot / reset) ----------
+#
+# The emailed token is 32 bytes of urlsafe randomness. Only its SHA-256 hash
+# is stored, so a database leak cannot be used to reset passwords. Tokens are
+# single-use, expire after RESET_TOKEN_TTL_MINUTES, and a fresh request
+# invalidates every earlier unused token for that account.
+
+_FORGOT_MESSAGE = "If this email is registered, a reset link has been sent"
+_RESET_INVALID_MESSAGE = "This reset link is invalid or has expired. Please request a new one."
+
+
+def _reset_link(token: str) -> str:
+    base = settings.FRONTEND_BASE_URL.rstrip("/")
+    return f"{base}/reset-password?token={token}"
+
+
+@router.post(
+    "/forgot-password",
+    response_model=dict,
+    dependencies=[Depends(rate_limit(
+        settings.FORGOT_PASSWORD_RATE_LIMIT,
+        settings.PASSWORD_RESET_WINDOW_SECONDS,
+        "auth.forgot_password",
+    ))],
+)
+async def forgot_password(
+    body: ForgotPasswordRequest,
+    background_tasks: BackgroundTasks,
+    db: AsyncIOMotorDatabase = Depends(get_db),
+):
+    db = require_database(db)
+
+    # Per-email limit runs for every request — registered or not — so the
+    # throttle itself does not reveal which addresses exist.
+    check_user_rate_limit(
+        f"email:{body.email.lower()}",
+        limit=settings.FORGOT_PASSWORD_EMAIL_LIMIT,
+        window_seconds=settings.PASSWORD_RESET_WINDOW_SECONDS,
+        scope="auth.forgot_password.email",
+    )
+
+    user = await db.users.find_one({"email": body.email})
+
+    if not user:
+        # Equalize timing with the registered path: a real bcrypt hash plus
+        # the DB round-trips a token insert would have cost. No token is
+        # generated and no email is queued — the response stays identical.
+        await run_in_threadpool(_get_dummy_password_hash)
+        await run_in_threadpool(hash_password, "dummy-reset-timing")
+        log_audit("forgot_password", outcome="failure", reason="unknown_email", email=body.email)
+        return {"success": True, "message": _FORGOT_MESSAGE}
+
+    user_id = str(user["_id"])
+    now = _utcnow()
+    ttl = timedelta(minutes=settings.RESET_TOKEN_TTL_MINUTES)
+
+    # One live token per account: mark every older unused token used before
+    # issuing the new one.
+    await db.password_resets.update_many(
+        {"user_id": user_id, "used": False},
+        {"$set": {"used": True, "used_at": now}},
+    )
+
+    token = secrets.token_urlsafe(32)
+    await db.password_resets.insert_one({
+        "user_id": user_id,
+        "token_hash": _hash_token(token),
+        "expires_at": now + ttl,
+        "used": False,
+        "created_at": now,
+    })
+
+    reset_url = _reset_link(token)
+    to_email = user["email"]
+    background_tasks.add_task(email_service.send_password_reset_email, to_email, reset_url)
+
+    log_audit("forgot_password", outcome="success", user_id=user_id)
+    return {"success": True, "message": _FORGOT_MESSAGE}
+
+
+@router.post(
+    "/reset-password",
+    response_model=dict,
+    dependencies=[Depends(rate_limit(
+        settings.RESET_PASSWORD_RATE_LIMIT,
+        settings.PASSWORD_RESET_WINDOW_SECONDS,
+        "auth.reset_password",
+    ))],
+)
+async def reset_password(
+    body: ResetPasswordRequest,
+    db: AsyncIOMotorDatabase = Depends(get_db),
+):
+    db = require_database(db)
+
+    token_hash = _hash_token(body.token)
+    record = await db.password_resets.find_one({"token_hash": token_hash})
+
+    now = _utcnow()
+    invalid = (
+        record is None
+        or record.get("used") is True
+        or _as_utc(record.get("expires_at")) is None
+        or _as_utc(record.get("expires_at")) <= now
+        or not isinstance(record.get("token_hash"), str)
+        or not hmac.compare_digest(record["token_hash"], token_hash)
+    )
+    if invalid:
+        log_audit("reset_password", outcome="failure", reason="invalid_token")
+        raise HTTPException(400, _RESET_INVALID_MESSAGE)
+
+    user_id = record.get("user_id")
+    if not isinstance(user_id, str) or not ObjectId.is_valid(user_id):
+        raise HTTPException(400, _RESET_INVALID_MESSAGE)
+
+    user = await db.users.find_one({"_id": ObjectId(user_id)})
+    if not user:
+        raise HTTPException(400, _RESET_INVALID_MESSAGE)
+
+    # Same update as change-password: new bcrypt hash, token_version bump
+    # (invalidates every access token) and revocation of all refresh chains.
+    new_hash = await run_in_threadpool(hash_password, body.new_password)
+    await db.users.update_one(
+        {"_id": user["_id"]},
+        {
+            "$set": {
+                "hashed_password": new_hash,
+                "updated_at": now,
+            },
+            "$inc": {"token_version": 1},
+        },
+    )
+    await _revoke_all_user_tokens(db, user_id, now)
+    await db.password_resets.update_one(
+        {"_id": record["_id"]},
+        {"$set": {"used": True, "used_at": now}},
+    )
+
+    log_audit("reset_password", outcome="success", user_id=user_id)
+    return {"success": True, "message": "Password reset successfully. You can now sign in."}

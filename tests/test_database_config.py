@@ -25,7 +25,7 @@ APP_DIR = Path(__file__).resolve().parent.parent / "app"
 BACKEND_DIR = APP_DIR.parent
 
 PREDICTION_COLLECTIONS = (
-    "users", "refresh_tokens", "farms", "fields", "uploads",
+    "users", "refresh_tokens", "password_resets", "farms", "fields", "uploads",
     "analysis_results", "jobs", "predictions",
 )
 

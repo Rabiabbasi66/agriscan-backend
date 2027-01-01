@@ -20,17 +20,7 @@ class UserRegister(BaseModel):
     def strong_password(cls, v: str) -> str:
         # bcrypt silently truncates at 72 bytes; reject longer input so two
         # different passwords cannot collide after truncation.
-        if len(v.encode("utf-8")) > 72:
-            raise ValueError("Password must be at most 72 bytes")
-        if not re.search(r"[A-Z]", v):
-            raise ValueError("Password must contain an uppercase letter")
-        if not re.search(r"[a-z]", v):
-            raise ValueError("Password must contain a lowercase letter")
-        if not re.search(r"[0-9]", v):
-            raise ValueError("Password must contain a digit")
-        if not re.search(r"[!@#$%^&*(),.?\":{}|<>]", v):
-            raise ValueError("Password must contain a special character")
-        return v
+        return validate_strong_password(v)
 
     @field_validator("phone")
     @classmethod
@@ -98,6 +88,21 @@ class UserUpdate(BaseModel):
         return v
 
 
+def validate_strong_password(v: str) -> str:
+    """Shared password rule — identical to UserRegister/ChangePassword."""
+    if len(v.encode("utf-8")) > 72:
+        raise ValueError("Password must be at most 72 bytes")
+    if not re.search(r"[A-Z]", v):
+        raise ValueError("Password must contain an uppercase letter")
+    if not re.search(r"[a-z]", v):
+        raise ValueError("Password must contain a lowercase letter")
+    if not re.search(r"[0-9]", v):
+        raise ValueError("Password must contain a digit")
+    if not re.search(r"[!@#$%^&*(),.?\":{}|<>]", v):
+        raise ValueError("Password must contain a special character")
+    return v
+
+
 class ChangePassword(BaseModel):
     old_password: str = Field(..., min_length=1, max_length=128)
     new_password: str = Field(..., min_length=8, max_length=72)
@@ -105,14 +110,19 @@ class ChangePassword(BaseModel):
     @field_validator("new_password")
     @classmethod
     def strong_password(cls, v: str) -> str:
-        if len(v.encode("utf-8")) > 72:
-            raise ValueError("Password must be at most 72 bytes")
-        if not re.search(r"[A-Z]", v):
-            raise ValueError("Password must contain an uppercase letter")
-        if not re.search(r"[a-z]", v):
-            raise ValueError("Password must contain a lowercase letter")
-        if not re.search(r"[0-9]", v):
-            raise ValueError("Password must contain a digit")
-        if not re.search(r"[!@#$%^&*(),.?\":{}|<>]", v):
-            raise ValueError("Password must contain a special character")
-        return v
+        return validate_strong_password(v)
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    # Token is urlsafe-base64 (~43 chars for 32 bytes); cap input anyway.
+    token: str = Field(..., min_length=10, max_length=256)
+    new_password: str = Field(..., min_length=8, max_length=72)
+
+    @field_validator("new_password")
+    @classmethod
+    def strong_password(cls, v: str) -> str:
+        return validate_strong_password(v)

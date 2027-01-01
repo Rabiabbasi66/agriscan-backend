@@ -97,6 +97,14 @@ class Database:
             IndexModel([("expires_at", ASCENDING)], expireAfterSeconds=0),
         ])
 
+        await db.password_resets.create_indexes([
+            # Lookup is always by the SHA-256 hash of the emailed token.
+            IndexModel([("token_hash", ASCENDING)]),
+            IndexModel([("user_id", ASCENDING)]),
+            # TTL index: expired reset tokens are deleted automatically.
+            IndexModel([("expires_at", ASCENDING)], expireAfterSeconds=0),
+        ])
+
         await db.farms.create_indexes([
             IndexModel([("owner_id", ASCENDING)]),
             IndexModel([("location", GEOSPHERE)]),
