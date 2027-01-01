@@ -81,19 +81,27 @@ def init_sentry() -> bool:
         return False
     try:
         import sentry_sdk
-        from sentry_sdk.integrations.fastapi import FastApiIntegration
-        from sentry_sdk.integrations.starlette import StarletteIntegration
 
+        # sentry-sdk 3.x replaced send_default_pii with data_collection.
+        # Everything that could carry PII or user content is off; the
+        # before_send scrubber is the second line of defence.
         sentry_sdk.init(
             dsn=dsn,
             environment=settings.SENTRY_ENVIRONMENT or settings.ENV,
-            send_default_pii=False,
             traces_sample_rate=min(float(settings.SENTRY_TRACES_SAMPLE_RATE), 0.1),
+            data_collection={
+                "user_info": False,
+                "cookies": {"mode": "off"},
+                "http_headers": {"request": {"mode": "off"}},
+                "http_bodies": [],
+                "url_query_params": {"mode": "off"},
+                "database_query_data": False,
+                "queues": False,
+                "stack_frame_variables": False,
+                "frame_context_lines": 0,
+                "gen_ai": {"inputs": False, "outputs": False},
+            },
             before_send=scrub_sentry_event,
-            integrations=[
-                StarletteIntegration(transaction_style="endpoint"),
-                FastApiIntegration(transaction_style="endpoint"),
-            ],
         )
         logger.info("Sentry error monitoring enabled (env=%s)", settings.ENV)
         return True
