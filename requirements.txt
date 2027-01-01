@@ -1,5 +1,5 @@
 # Pinned to the versions currently used and validated by the project's test suite.
-fastapi==0.168.4
+fastapi==0.170.2
 starlette==1.11.2
 uvicorn[standard]==0.32.1
 python-multipart==0.0.37
