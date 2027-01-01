@@ -220,6 +220,14 @@ class Settings(BaseSettings):
     CHAT_MAX_HISTORY_TURNS: int = 6
     CHAT_RATE_LIMIT: int = 10
 
+    # ── Error monitoring (Sentry) ─────────────────────────────────────────
+    # Empty DSN disables Sentry entirely — safe default for dev/CI.
+    SENTRY_DSN: str = ""
+    # Defaults to ENV when empty; set e.g. "production"/"staging" explicitly.
+    SENTRY_ENVIRONMENT: str = ""
+    # Trace sampling is capped at 0.1 in code regardless of this value.
+    SENTRY_TRACES_SAMPLE_RATE: float = 0.1
+
     # Uvicorn
     HOST: str = "0.0.0.0"
     PORT: int = 8000
