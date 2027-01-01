@@ -47,10 +47,14 @@ jobs:
           python-version: "3.11"
 
       # Explicit +cpu pins force the CPU wheels; PyPI remains the default
-      # index for torch's dependencies. Generous timeout/retries because the
-      # pytorch CDN occasionally stalls on GitHub runners.
+      # index for torch's dependencies. Versions are read from
+      # requirements.txt so Dependabot bumps keep working. Generous
+      # timeout/retries because the pytorch CDN occasionally stalls.
       - name: Install dependencies
-        run: pip install --timeout 100 --retries 5 -r requirements.txt -r requirements-dev.txt "torch==2.16.0+cpu" "torchvision==0.29.1+cpu" --extra-index-url https://download.pytorch.org/whl/cpu
+        run: |
+          TORCH_VER=$(grep -E '^torch==' requirements.txt | cut -d= -f3 | tr -d ' ')
+          TV_VER=$(grep -E '^torchvision==' requirements.txt | cut -d= -f3 | tr -d ' ')
+          pip install --timeout 100 --retries 5 -r requirements.txt -r requirements-dev.txt "torch==${TORCH_VER}+cpu" "torchvision==${TV_VER}+cpu" --extra-index-url https://download.pytorch.org/whl/cpu
 
       - name: Audit Python dependencies
         run: |
