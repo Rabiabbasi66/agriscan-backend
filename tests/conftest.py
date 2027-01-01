@@ -21,6 +21,10 @@ os.environ.setdefault(
 )
 # Exercise the same safe checkpoint loading used by Docker/Modal/Space.
 os.environ.setdefault("ULTRALYTICS_SAFE_LOAD", "1")
+# The chat router refuses to run without an LLM key (503). Tests mock the
+# embedding/generation calls, so any non-empty value opens the code path;
+# without this, CI (no backend/.env) fails every chat test with 503.
+os.environ.setdefault("LLM_API_KEY", "test-only-llm-api-key")
 
 import pytest
 
