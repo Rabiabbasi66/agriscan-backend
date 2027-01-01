@@ -1,46 +1,139 @@
-"""Minimal in-memory per-IP rate limiter.
+"""Rate limiting behind a small swappable interface.
 
-A sliding-window counter keyed by client IP. Intended for the small number of
-abuse-prone public endpoints (login, register, refresh, anonymous predict).
+The default backend is ``InMemoryRateLimiter`` — a per-process sliding-window
+counter. The public helpers (``check_rate_limit``, ``check_user_rate_limit``,
+``rate_limit``) go through ``get_rate_limiter()`` so a distributed backend
+(e.g. Redis) can be swapped in later by implementing ``RateLimiter.hit`` and
+calling ``set_rate_limiter`` at startup — no call-site changes needed.
 
-LIMITATIONS:
-- State is per-process. The default Docker command runs one uvicorn worker, so
-  limits are shared inside that container. With multiple containers or
-  uvicorn workers each process keeps its own counters and the effective limit
-  is multiplied by the number of processes. Redis is not configured for the
-  current deployment, so this module stays in memory (no new service added).
-- Client IP handling: X-Forwarded-For is ignored unless TRUSTED_PROXY_HOPS is
-  set to the exact number of trusted proxy hops in front of the app. Then the
-  entry added by the last trusted proxy is used, so a client-supplied header
-  cannot spoof the address arbitrarily.
+SINGLE-WORKER ASSUMPTION: the in-memory backend keeps counters in this
+process only. It is correct for the current deployment (one uvicorn worker /
+Modal container at a time) but MUST NOT be used with multiple workers or
+replicas — each would enforce only 1/N of the intended limit. Before scaling
+out, swap in a shared backend.
+
+Client IP handling: X-Forwarded-For is ignored unless TRUSTED_PROXY_HOPS is
+set to the exact number of trusted proxy hops in front of the app. Then the
+entry added by the last trusted proxy is used, so a client-supplied header
+cannot spoof the address arbitrarily.
 """
 import ipaddress
 import threading
 import time
 from collections import defaultdict, deque
+from typing import Protocol
 
 from fastapi import HTTPException, Request
 
 from app.config import settings
 
-# key -> deque of monotonic timestamps inside the current window
-_buckets: dict[str, deque[float]] = defaultdict(deque)
-# key -> the window_seconds it was last checked with (windows can differ
-# per endpoint, so pruning needs each key's own window).
-_windows: dict[str, int] = {}
-# FastAPI runs sync dependencies in a threadpool, so several requests can
-# enter check_rate_limit at the same time. The lock protects the shared
-# buckets during reads, appends and the periodic prune (RLock because the
-# sweep is called from inside the locked section).
-_lock = threading.RLock()
-# Full-dict sweep cadence: every N check_rate_limit calls we drop buckets
-# whose timestamps have all expired, so _buckets can't grow forever.
-_SWEEP_EVERY = 256
-_sweep_counter = 0
 
-# NOTE: single-process only — state lives in this module, so it must NOT be
-# used with multiple uvicorn workers (each worker would have its own
-# buckets). Swap for Redis before scaling out.
+class RateLimiter(Protocol):
+    """Sliding-window rate limiter contract.
+
+    ``hit`` records one attempt for ``key`` and returns ``None`` when allowed,
+    or the suggested Retry-After seconds when the limit is exceeded.
+    Implementations must be safe for concurrent use.
+    """
+
+    def hit(self, key: str, *, limit: int, window_seconds: int) -> int | None:
+        ...
+
+
+class InMemoryRateLimiter:
+    """Per-process sliding-window counter (default backend).
+
+    State lives in this instance only — see the module docstring for the
+    single-worker assumption.
+    """
+
+    def __init__(self) -> None:
+        # key -> deque of monotonic timestamps inside the current window
+        self._buckets: dict[str, deque[float]] = defaultdict(deque)
+        # key -> the window_seconds it was last checked with (windows can
+        # differ per endpoint, so pruning needs each key's own window).
+        self._windows: dict[str, int] = {}
+        self._lock = threading.RLock()
+        # FastAPI runs sync dependencies in a threadpool, so several requests
+        # can enter at the same time. The lock protects buckets during reads,
+        # appends and the periodic prune (RLock because the sweep runs from
+        # inside the locked section).
+        self._sweep_counter = 0
+        self._sweep_every = 256
+
+    def hit(self, key: str, *, limit: int, window_seconds: int) -> int | None:
+        now = time.monotonic()
+        with self._lock:
+            self._windows[key] = window_seconds
+            bucket = self._buckets[key]
+
+            while bucket and now - bucket[0] > window_seconds:
+                bucket.popleft()
+
+            self._sweep_counter += 1
+            if self._sweep_counter >= self._sweep_every:
+                self._sweep_counter = 0
+                self._prune_expired(now)
+
+            if len(bucket) >= limit:
+                return int(window_seconds - (now - bucket[0])) + 1
+
+            bucket.append(now)
+            return None
+
+    def _prune_expired(self, now: float) -> None:
+        """Drop every bucket whose timestamps have all aged out. Called every
+        _sweep_every hits; O(number of tracked keys) but rare."""
+        stale = []
+        with self._lock:
+            for k, bucket in list(self._buckets.items()):
+                window = self._windows.get(k, 60)
+                while bucket and now - bucket[0] > window:
+                    bucket.popleft()
+                if not bucket:
+                    stale.append(k)
+            for k in stale:
+                del self._buckets[k]
+                self._windows.pop(k, None)
+
+    def reset(self) -> None:
+        """Drop all counters (tests)."""
+        with self._lock:
+            self._buckets.clear()
+            self._windows.clear()
+            self._sweep_counter = 0
+
+
+_default_limiter: RateLimiter = InMemoryRateLimiter()
+
+# Backwards-compatible aliases used by tests/conftest.py to clear buckets
+# between cases. They point at the default limiter's state.
+_buckets = getattr(_default_limiter, "_buckets")
+_windows = getattr(_default_limiter, "_windows")
+_lock = getattr(_default_limiter, "_lock")
+
+
+def get_rate_limiter() -> RateLimiter:
+    """Return the active rate limiter (in-memory by default)."""
+    return _default_limiter
+
+
+def _prune_expired(now: float) -> None:
+    """Backwards-compatible shim for tests that prune the default backend."""
+    limiter = _default_limiter
+    prune = getattr(limiter, "_prune_expired", None)
+    if prune is not None:
+        prune(now)
+
+
+def set_rate_limiter(limiter: RateLimiter) -> None:
+    """Swap the active backend (e.g. a future Redis implementation)."""
+    global _default_limiter, _buckets, _windows, _lock
+    _default_limiter = limiter
+    # Re-alias test hooks when the new backend exposes the same internals.
+    _buckets = getattr(limiter, "_buckets", _buckets)
+    _windows = getattr(limiter, "_windows", _windows)
+    _lock = getattr(limiter, "_lock", _lock)
 
 
 def _client_ip(request: Request) -> str:
@@ -69,6 +162,18 @@ def _client_ip(request: Request) -> str:
         return direct
 
 
+def _check(key: str, *, limit: int, window_seconds: int) -> None:
+    retry_after = get_rate_limiter().hit(
+        key, limit=limit, window_seconds=window_seconds
+    )
+    if retry_after is not None:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many requests. Please try again later.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
 def check_rate_limit(
     request: Request,
     *,
@@ -78,30 +183,11 @@ def check_rate_limit(
 ) -> None:
     """Raise 429 when `scope` has seen more than `limit` hits from this IP
     within `window_seconds`."""
-    key = f"{scope}:{_client_ip(request)}"
-    now = time.monotonic()
-    with _lock:
-        _windows[key] = window_seconds
-        bucket = _buckets[key]
-
-        while bucket and now - bucket[0] > window_seconds:
-            bucket.popleft()
-
-        global _sweep_counter
-        _sweep_counter += 1
-        if _sweep_counter >= _SWEEP_EVERY:
-            _sweep_counter = 0
-            _prune_expired(now)
-
-        if len(bucket) >= limit:
-            retry_after = int(window_seconds - (now - bucket[0])) + 1
-            raise HTTPException(
-                status_code=429,
-                detail="Too many requests. Please try again later.",
-                headers={"Retry-After": str(retry_after)},
-            )
-
-        bucket.append(now)
+    _check(
+        f"{scope}:{_client_ip(request)}",
+        limit=limit,
+        window_seconds=window_seconds,
+    )
 
 
 def check_user_rate_limit(
@@ -111,49 +197,14 @@ def check_user_rate_limit(
     window_seconds: int,
     scope: str,
 ) -> None:
-    """Raise 429 when this authenticated user has seen more than `limit` hits
-    for `scope` within `window_seconds`. Same in-process sliding window as
-    check_rate_limit, keyed by account instead of client IP."""
-    key = f"{scope}:user:{user_id}"
-    now = time.monotonic()
-    with _lock:
-        _windows[key] = window_seconds
-        bucket = _buckets[key]
-
-        while bucket and now - bucket[0] > window_seconds:
-            bucket.popleft()
-
-        global _sweep_counter
-        _sweep_counter += 1
-        if _sweep_counter >= _SWEEP_EVERY:
-            _sweep_counter = 0
-            _prune_expired(now)
-
-        if len(bucket) >= limit:
-            retry_after = int(window_seconds - (now - bucket[0])) + 1
-            raise HTTPException(
-                status_code=429,
-                detail="Too many requests. Please try again later.",
-                headers={"Retry-After": str(retry_after)},
-            )
-
-        bucket.append(now)
-
-
-def _prune_expired(now: float) -> None:
-    """Drop every bucket whose timestamps have all aged out. Called every
-    _SWEEP_EVERY checks; O(number of tracked keys) but rare."""
-    stale = []
-    with _lock:
-        for k, bucket in list(_buckets.items()):
-            window = _windows.get(k, 60)
-            while bucket and now - bucket[0] > window:
-                bucket.popleft()
-            if not bucket:
-                stale.append(k)
-        for k in stale:
-            del _buckets[k]
-            _windows.pop(k, None)
+    """Raise 429 when this account has seen more than `limit` hits for
+    `scope` within `window_seconds`. Same backend as check_rate_limit,
+    keyed by account/email instead of client IP."""
+    _check(
+        f"{scope}:user:{user_id}",
+        limit=limit,
+        window_seconds=window_seconds,
+    )
 
 
 def rate_limit(limit: int, window_seconds: int, scope: str):

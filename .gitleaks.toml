@@ -1,0 +1,23 @@
+# Gitleaks config — extends the default ruleset and allowlists only obvious
+# documentation placeholders. Never allowlist real-looking values here.
+title = "AgriScan 3D gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Documentation placeholders and examples only"
+paths = [
+  '''\.env\.example$''',
+  '''(^|/)docs/''',
+  '''(^|/)README\.md$''',
+  '''(^|/)AUTH_SETUP\.md$''',
+]
+regexes = [
+  # Empty assignments and obvious placeholders in example files.
+  '''=\s*$''',
+  '''=\s*\.\.\..*$''',
+  '''=\s*<[^>]+>.*$''',
+  '''=\s*(example|placeholder|changeme|your[-_][a-z]+)\S*.*$''',
+  '''mongodb(\+srv)?://[^@\s]*@(example|localhost|127\.0\.0\.1)''',
+]
